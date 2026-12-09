@@ -15,6 +15,7 @@ class Cause:
     `where` is `all` for the whole period, `split` for any group of any split, or the name of one split.
     `direction` is None for the one cause that expects a status, `too_few`, rather than a move.
     `concentrated` asks that another group of the same split stays usual, so a group effect is not the whole period's.
+    `slow_group` asks that the group's usual wait is above the whole period's usual wait, so its rise can slow it.
     A borderline fact neither supports a cause nor rules one out.
     """
 
@@ -24,6 +25,7 @@ class Cause:
     where: str
     direction: str | None
     concentrated: bool = False
+    slow_group: bool = False
 
     def is_about(self, fact: JudgedFact) -> bool:
         signal, part, _ = fact.id.split("/")
@@ -68,7 +70,7 @@ class Cause:
         if self.direction is None:
             return fact.status == "too_few"
         moved = fact.status == "unusual" and fact.direction == self.direction
-        return moved and (self.id != "mix_shifted" or _slow_group(fact, facts))
+        return moved and (not self.slow_group or _slow_group(fact, facts))
 
     def _against(self, fact: JudgedFact) -> bool:
         if self.direction is None:
@@ -105,7 +107,7 @@ CAUSES = {
         Cause("bots_reviewed_instead", "bot_review_share unusual and up.", frozenset({"bot_review_share"}), "all",
               "up"),
         Cause("mix_shifted", "In a split of share_of_opened: a group unusual and up, and that group's usual wait is "
-              "above the overall center.", frozenset({"share_of_opened"}), "split", "up"),
+              "above the overall center.", frozenset({"share_of_opened"}), "split", "up", slow_group=True),
         Cause("one_group_got_slower", f"In a split of {WAIT}: a group unusual and up, while another group of that "
               "split stays usual.", frozenset({WAIT}), "split", "up", concentrated=True),
         Cause("team_did_less_overall", "prs_merged or issues_closed unusual and down.",
