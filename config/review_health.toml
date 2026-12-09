@@ -42,7 +42,12 @@ max_dollars_per_run = 1.0
 max_dollars_total = 5.0  # over every investigation in the store
 
 [agent.prices.claude-opus-5-5]
-# Dollars per million tokens, read on 2026-12-08 from https://platform.claude.com/docs/en/about-claude/pricing
+# Dollars per million tokens, read on 2026-12-08 and checked again the same day, from the Model pricing table of
+# https://platform.claude.com/docs/en/about-claude/pricing (base input, 5m cache writes, 1h cache writes, cache hits
+# and refreshes, output):
+#   | Claude Opus 5.5 | $4 / MTok | $5 / MTok | $8 / MTok | $0.20 / MTok | $20 / MTok |
+# and its footnote: "Cache hits and refreshes on Claude Opus 5.5 and Claude Sonnet 5.5 are priced at 0.05x the base
+# input price." So a cache hit is $0.20, a twentieth of the input price, not the usual tenth.
 input = 4.0
 output = 20.0
 cache_write = 5.0  # a 5-minute cache write
