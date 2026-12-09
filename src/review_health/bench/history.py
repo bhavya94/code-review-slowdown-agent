@@ -64,9 +64,14 @@ class History:
         return judge_period(case.repo, case.period, records, synced_through, rules or self.rules)
 
     async def scratch(self, case: Case) -> Store:
-        """A new store in memory that holds only the planted records, with the sync state of the real one."""
+        """A new store in memory that holds only the planted records, with the sync state of the real one.
+
+        The window holds every review up to the sync, some on pull requests after the window. Those stay out: no
+        signal of the window reads them, and the store keeps no review without its pull request.
+        """
         records, _ = await self.planted(case)
+        reviews = [review for review in records.reviews if review.pr_number in records.pull_requests]
         store = await Store.open(IN_MEMORY)
-        await store.upsert(list(records.pull_requests.values()), records.reviews, records.issues)
+        await store.upsert(list(records.pull_requests.values()), reviews, records.issues)
         await store.upsert([await self.state(case.repo)])
         return store

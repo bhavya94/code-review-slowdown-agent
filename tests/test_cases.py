@@ -19,6 +19,7 @@ from review_health.store.store import Store
 RULES = Settings.load({}).detector
 REPO = "nordlys-labs/tide"
 WEEK = Period(date(2026, 11, 9), date(2026, 11, 16))  # the last of the twelve
+EARLIER = Period(date(2026, 11, 2), date(2026, 11, 9))
 CONFIG = BenchConfig(seed=1, period_days=7, last_end=date(2026, 11, 16), min_quiet=2, frozen=False,
                      repositories={"tune": [REPO], "held-out": ["selene-io/harbor"]},
                      plants={"slowdown": [{"k": 3.0}], "reviews_dropped": [{"share": 0.6}],
@@ -56,12 +57,14 @@ async def test_the_case_list_is_the_same_on_two_runs_and_changes_with_the_seed(h
     assert left[0] != left[1] and len(left[0]) == len(left[1])
 
 
-async def test_a_scratch_store_gives_the_pure_finding_of_a_planted_case(history: History) -> None:
-    case = Case(REPO, WEEK, "slowdown", {"k": 3.0}, 1)
+@pytest.mark.parametrize("week", [EARLIER, WEEK])
+async def test_a_scratch_store_gives_the_pure_finding_of_a_planted_case(history: History, week: Period) -> None:
+    # The window of the earlier week also reads the reviews of the last week, whose pull requests lie outside it.
+    case = Case(REPO, week, "slowdown", {"k": 3.0}, 1)
     pure = await history.finding(case)
     scratch = await history.scratch(case)
     try:
-        served = await FindingService(scratch, RULES).finding(REPO, WEEK)
+        served = await FindingService(scratch, RULES).finding(REPO, week)
     finally:
         await scratch.close()
     assert served == pure
