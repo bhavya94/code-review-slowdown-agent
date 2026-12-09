@@ -27,7 +27,7 @@ async def nine_weeks_finding(db: Path) -> Finding:
 def test_the_prompt_version_changes_with_the_prompt() -> None:
     # An investigation is unique on its prompt version. A new prompt with an old version would return old reports.
     digest = hashlib.sha256(PROMPT.encode()).hexdigest()[:12]
-    assert (PROMPT_VERSION, digest) == ("1", "9fb1b484b46e"), "Change PROMPT_VERSION, then pin the new digest here."
+    assert (PROMPT_VERSION, digest) == ("3", "1746d703b727"), "Change PROMPT_VERSION, then pin the new digest here."
 
 
 def test_the_prompt_names_every_cause_and_every_tool_that_code_knows() -> None:
