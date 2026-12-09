@@ -1,0 +1,39 @@
+"""Settings: secrets from the environment, rules from one TOML file."""
+
+import os
+import re
+import tomllib
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Self
+
+from pydantic import SecretStr
+
+GITHUB_API = "https://api.github.com"
+DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "config" / "review_health.toml"
+
+
+@dataclass(frozen=True)
+class Settings:
+    github_token: SecretStr | None
+    bot_logins: frozenset[str]
+    """Extra bot logins, in lower case. GitHub logins ignore case."""
+    test_path: re.Pattern[str]
+    docs_path: re.Pattern[str]
+
+    @classmethod
+    def load(cls, environ: Mapping[str, str] = os.environ, config_path: Path = DEFAULT_CONFIG) -> Self:
+        with config_path.open("rb") as file:
+            rules = tomllib.load(file)
+        token = environ.get("GITHUB_TOKEN")
+        return cls(
+            github_token=SecretStr(token) if token else None,
+            bot_logins=frozenset(login.lower() for login in rules["bots"]["extra_logins"]),
+            test_path=re.compile(rules["paths"]["test"]),
+            docs_path=re.compile(rules["paths"]["docs"]),
+        )
+
+    def secrets(self) -> list[str]:
+        """Every secret value, so the logs can hide it."""
+        return [self.github_token.get_secret_value()] if self.github_token else []

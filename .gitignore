@@ -1,0 +1,13 @@
+# Secrets
+.env
+
+# The SQLite database folder
+data/
+
+# Python and tool caches
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
