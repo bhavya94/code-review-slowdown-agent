@@ -145,6 +145,10 @@ button:disabled { opacity: 0.55; cursor: progress; }
 .bars .bar:hover .fill, .bars .bar:focus .fill { opacity: 0.8; }
 .bars .bar:focus { outline: none; }
 .bars .bar:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
+.bars .bar { cursor: pointer; }
+.bars .mark { fill: transparent; }
+.bars [aria-pressed="true"] .mark { fill: var(--accent); }
+.bars [aria-pressed="true"] .label { fill: var(--ink); font-weight: 700; }
 .bars .value { fill: var(--ink); font-size: 13px; font-weight: 600; }
 .bars .missing { fill: var(--ink-2); font-size: 11px; }
 .bars .center { stroke: var(--ink-2); stroke-width: 1.5; }
@@ -176,3 +180,18 @@ th { color: var(--ink-2); font-weight: 600; }
 .tile-value { font-size: 1.15rem; font-weight: 600; }
 .tile-usual { font-size: 0.85rem; color: var(--ink-2); }
 .tile .status { font-size: 0.85rem; margin-top: 0.2rem; }
+
+/* Part 2, the pull requests */
+.loading { opacity: 0.5; }
+.dots { display: block; overflow: visible; }
+.dots .grid { stroke: var(--hairline); stroke-width: 1; }
+.dots .axis, .dots .band { stroke: var(--axis); stroke-width: 1; }
+.dots .tick, .dots .title { fill: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.dots .hit { fill: transparent; }
+.dots .dot { fill: var(--accent); stroke: var(--plane); stroke-width: 2; }
+.dots .dot.waiting { fill: var(--plane); stroke: var(--accent); stroke-width: 2; }
+.dots .pull { cursor: pointer; }
+.dots .pull:focus { outline: none; }
+.dots .pull:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
+.dots .pull:hover .dot:not(.waiting), .dots .pull:focus .dot:not(.waiting) { fill: var(--ink); }
+.scroll { overflow-x: auto; }

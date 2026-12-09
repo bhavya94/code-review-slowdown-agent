@@ -49,7 +49,7 @@ function barPath(x, top, width, bottom) {
     + `${top + r}V${bottom}Z`;
 }
 
-function barChart(finding, entry, width, readout) {
+function barChart(finding, entry, width, readout, selection) {
   const unit = entry.fact.unit;
   const facts = [...entry.baseline, entry.fact];
   const said = [...entry.baseline.map((fact) => fact.shown), entry.shown];
@@ -72,8 +72,16 @@ function barChart(finding, entry, width, readout) {
     const current = i === facts.length - 1;
     const words = `${periodWords(periods[i])}: ${said[i].fact}, from ${said[i].n} `
       + `${countedItems(entry.signal)}${current ? `. This period, ${statusWord(entry.status)}` : ""}`;
-    const bar = svg("g", { class: current ? "bar current" : "bar", tabindex: 0, role: "img", "aria-label": words,
-      on: { pointerenter: () => { readout.textContent = words; }, focus: () => { readout.textContent = words; } } });
+    const choose = () => selection.choose(periods[i]);
+    const bar = svg("g", { class: current ? "bar current" : "bar", tabindex: 0, role: "button", "aria-label": words,
+      "aria-pressed": String(periods[i] === selection.period), "data-period": periods[i], on: {
+        pointerenter: () => { readout.textContent = words; }, focus: () => { readout.textContent = words; },
+        click: choose, keydown: (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            choose();
+          }
+        } } });
     bar.append(svg("rect", { class: "hit", x: middle - slot / 2, y: MARGIN.top - 8, width: slot,
       height: plot.height + MARGIN.bottom }));
     if (fact.value === null) {
@@ -88,7 +96,8 @@ function barChart(finding, entry, width, readout) {
     const label = periodStart(periods[i]);
     const [first, second] = slot >= 56 ? [label, current ? "this period" : ""] : label.split(" ");
     bar.append(svg("text", { class: "label", x: middle, y: y(0) + 18, "text-anchor": "middle" }, first),
-      svg("text", { class: "label", x: middle, y: y(0) + 34, "text-anchor": "middle" }, second));
+      svg("text", { class: "label", x: middle, y: y(0) + 34, "text-anchor": "middle" }, second),
+      svg("rect", { class: "mark", x: middle - 14, y: HEIGHT - 5, width: 28, height: 3, rx: 1.5 }));
     chart.append(bar);
   });
   chart.append(svg("line", { class: "axis", x1: MARGIN.left, x2: width - MARGIN.right, y1: y(0), y2: y(0) }));
@@ -124,17 +133,29 @@ function tiles(finding) {
       : `usual ${entry.shown.center}`), statusChip(entry.status))));
 }
 
-/** Show the finding in `body`. */
-export function showPeriod(body, finding) {
+/** Show the finding in `body`. A click, or Enter, on a bar selects its period and calls `onSelect` with it. */
+export function showPeriod(body, finding, onSelect) {
   const bySignal = new Map(finding.signals.map((entry) => [entry.signal, entry]));
   const first = bySignal.get(finding.headline ?? FIRST_CHOICE) ?? finding.signals[0];
   const select = el("select", { id: "signal" }, finding.signals.map((entry) => el("option",
     { value: entry.signal, selected: entry === first }, signalName(entry.signal))));
   const verdict = el("p", { class: "chart-verdict" });
   const figure = el("div", { class: "chart" });
-  const readout = el("p", { class: "readout quiet" }, "Point at a bar, or move to it with Tab, to read it.");
+  const readout = el("p", { class: "readout quiet" }, "Point at a bar, or move to it with Tab, to read it. Click it, "
+    + "or press Enter, to list its pull requests below.");
   const table = el("div");
   let drawnWidth = 0;
+  let chosen = finding.period;
+  const selection = {
+    get period() { return chosen; },
+    choose(period) {
+      chosen = period;
+      for (const bar of figure.querySelectorAll(".bar")) {
+        bar.setAttribute("aria-pressed", bar.dataset.period === period);
+      }
+      onSelect(period);
+    },
+  };
 
   function draw() {
     const entry = bySignal.get(select.value);
@@ -150,7 +171,7 @@ export function showPeriod(body, finding) {
       readout.hidden = true;
       return;
     }
-    show(figure, barChart(finding, entry, drawnWidth, readout), legend(entry));
+    show(figure, barChart(finding, entry, drawnWidth, readout, selection), legend(entry));
     show(table, tableView(finding, entry));
     readout.hidden = false;
   }
