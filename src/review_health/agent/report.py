@@ -10,8 +10,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 CauseId = Literal[
     "more_prs_arrived",
-    "fewer_people_reviewed",
+    "less_review_done",
     "one_reviewer_stepped_back",
+    "bots_reviewed_instead",
     "mix_shifted",
     "one_group_got_slower",
     "team_did_less_overall",

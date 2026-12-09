@@ -24,7 +24,8 @@ OPENED = judged("prs_opened/all:all", 81, 140, -4.21)
 REVIEWS = judged("reviews_done/all:all", 57, 133.5, -3.22, "usual")
 LARGE_SHARE = judged("share_of_opened/size_band:l", 0.4, 0.1, 6.0)
 LARGE_WAIT = judged("median_first_review_wait_hours/size_band:l", 30.0, 4.0, 26.0)
-REVIEWER = judged("reviews_done/reviewer:reviewer_2", 2, 25, -5.75)
+REVIEWER = judged("reviews_done/reviewer:reviewer_b", 2, 25, -5.75)
+BOTS = judged("bot_review_share/all:all", 0.84, 0.04, 16.0)
 
 
 def report(**changes: Any) -> dict[str, Any]:
@@ -59,12 +60,13 @@ def test_the_cause_list_and_the_report_type_name_the_same_causes() -> None:
     ("cause", "fact", "supports", "rules_out"),
     [
         ("more_prs_arrived", OPENED, False, True),  # arrivals fell: the other way
-        ("fewer_people_reviewed", REVIEWS, False, True),  # 57 against 133.5 is down, but just inside the threshold
+        ("less_review_done", REVIEWS, False, True),  # 57 against 133.5 is down, but just inside the threshold
         ("one_reviewer_stepped_back", REVIEWER, True, False),
         ("one_reviewer_stepped_back", REVIEWS, False, False),  # the whole period, not the reviewer split
         ("one_group_got_slower", LARGE_WAIT, True, False),
         ("one_group_got_slower", WAIT, False, False),  # the whole period, not a group
         ("sample_too_small", WAIT, False, True),  # the headline has enough items
+        ("bots_reviewed_instead", BOTS, True, False),  # bots wrote 84% of reviews, against a usual 4%
         ("team_did_less_overall", WAIT, False, False),  # not a signal this cause expects
     ],
 )

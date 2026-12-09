@@ -59,10 +59,12 @@ CAUSES = {
     cause.id: cause
     for cause in (
         Cause("more_prs_arrived", "prs_opened unusual and up.", frozenset({"prs_opened"}), "all", "up"),
-        Cause("fewer_people_reviewed", "active_reviewers or reviews_done unusual and down.",
+        Cause("less_review_done", "active_reviewers or reviews_done unusual and down.",
               frozenset({"active_reviewers", "reviews_done"}), "all", "down"),
         Cause("one_reviewer_stepped_back", "In the reviewer split of reviews_done: one group unusual and down.",
               frozenset({"reviews_done"}), "reviewer", "down"),
+        Cause("bots_reviewed_instead", "bot_review_share unusual and up.", frozenset({"bot_review_share"}), "all",
+              "up"),
         Cause("mix_shifted", "In a split of share_of_opened: a group unusual and up, and that group's usual wait is "
               "above the overall center.", frozenset({"share_of_opened"}), "split", "up"),
         Cause("one_group_got_slower", f"In a split of {WAIT}: a group unusual and up.", frozenset({WAIT}), "split",
