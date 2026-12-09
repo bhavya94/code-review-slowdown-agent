@@ -127,10 +127,11 @@ later bench can grade an answer.
 | `sample_too_small` | The whole period's wait is `too_few`. |
 | `none_of_these` | No cause on the list fits; any verdict. |
 
-Code adds
-three parts. The text with its numbers. The evidence chain: each cited fact, its judgment, and the step that returned
-it. The run record: steps, tokens, cost, time, model and prompt version. There is no bench yet, so the confidence is
-`null`, marked `not_calibrated`.
+Code adds three parts. The text with its numbers. The evidence chain: each cited fact, its judgment, and the step
+that returned it. The run record: model turns, tokens, cost, time, model and prompt version, and two counts of tool
+calls. `read_tool_calls` counts the calls that count against the cap: a bad call does, a call refused at the cap does
+not. `submissions` counts the reports submitted: more than one means the first did not pass. There is no bench yet,
+so the confidence is `null`, marked `not_calibrated`.
 
 ### The caps
 
@@ -158,7 +159,7 @@ saves the template report under the model `none`, and costs nothing.
 
 On 2026-12-08, three fresh runs on `astral-sh/uv`, 2026-11-10 to 2026-11-24, with prompt version 3:
 
-| Run | Turns | Tool calls | Output tokens | Cache reads | Cache writes | Cost | Time | Checker |
+| Run | Turns | Read calls + reports | Output tokens | Cache reads | Cache writes | Cost | Time | Checker |
 |---|---|---|---|---|---|---|---|---|
 | 1 | 2 | 5 + 1 report | 3,418 | 4,368 | 15,325 | $0.15 | 31 s | passed first time |
 | 2 | 2 | 5 + 1 report | 3,236 | 8,736 | 11,143 | $0.12 | 27 s | passed first time |
