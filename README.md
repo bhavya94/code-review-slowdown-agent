@@ -130,8 +130,15 @@ later bench can grade an answer.
 Code adds three parts. The text with its numbers. The evidence chain: each cited fact, its judgment, and the step
 that returned it. The run record: model turns, tokens, cost, time, model and prompt version, and two counts of tool
 calls. `read_tool_calls` counts the calls that count against the cap: a bad call does, a call refused at the cap does
-not. `submissions` counts the reports submitted: more than one means the first did not pass. There is no bench yet,
-so the confidence is `null`, marked `not_calibrated`.
+not. `submissions` counts the reports submitted: more than one means the first did not pass.
+
+The confidence is a lookup in `config/confidence.json`, which the bench fits. It means one thing: of bench reports with
+similar evidence, this share named the cause that the bench planted. Code computes the evidence key from the typed
+report and its cited facts, never from the model's words. When the table has the run's model and prompt version, the
+report says `calibrated_on_planted_problems`. Otherwise, and for every template report, the confidence is `null`,
+marked `not_calibrated`. Planted problems are simpler than real ones, so the figure is not how often a report on a real
+period is right. Each saved report also has `confidence_note`, one or two sentences that code writes, never the model:
+the figure as a percent, the counts behind it and its limit, or with no figure, why there is none.
 
 ### The caps
 

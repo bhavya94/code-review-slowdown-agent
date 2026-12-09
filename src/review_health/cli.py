@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import json
 import time
 from collections import Counter
 from collections.abc import Sequence
@@ -13,9 +14,10 @@ import uvicorn
 
 from review_health import logs
 from review_health.agent.anthropic_model import AnthropicModel
+from review_health.agent.confidence import TABLE, ConfidenceTable
 from review_health.agent.prompt import PROMPT_VERSION
 from review_health.api.app import create_app
-from review_health.bench import cases, support
+from review_health.bench import cases, confidence, support
 from review_health.bench.config import SETS, BenchConfig, HeldOutClosed
 from review_health.bench.detection import MOST_FLAGS, DetectorScores, choose, flagged, sweep, untouched
 from review_health.bench.detection import scores as detector_scores
@@ -66,6 +68,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     benches.add_parser("tune", help="try each detector threshold on the tuning repositories; held-out ones never")
     score = benches.add_parser("score", help="score layers 1 and 2 on a set's committed case list")
     score.add_argument("--set", dest="name", choices=SETS, default="tune", help="the repositories to score")
+    benches.add_parser("confidence", help="fit the confidence table on the tuning runs, and write it")
     paid = benches.add_parser("run", help="the one paid command: the real model on a set's drawn cases")
     paid.add_argument("--budget", type=float, required=True, help="the most this command may spend, in dollars")
     paid.add_argument("--model", help="a model with a price row in the TOML file, instead of the TOML file's model")
@@ -90,6 +93,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit(asyncio.run(_fitness(settings)))
     elif args.command == "bench" and args.action == "tune":
         raise SystemExit(asyncio.run(_tune(settings)))
+    elif args.command == "bench" and args.action == "confidence":
+        raise SystemExit(_confidence(settings))
     elif args.command == "bench" and args.action == "run":
         raise SystemExit(asyncio.run(_run(settings, args.name, args.budget, args.model, args.repeat)))
     elif args.command == "bench" and args.action == "score":
@@ -304,10 +309,23 @@ async def _score(settings: Settings, name: str) -> int:
     by_id = {case.id: case for case in listed}
     detected = [result.flagged for result in results if result.case.plant in PLANTED]
     runs = [run for run in read_runs(config.root / "runs.jsonl") if run["case"] in by_id]
+    fitted = ConfidenceTable.load()
     for model, version in dict.fromkeys((run["model"], run["prompt_version"]) for run in runs):
         repeats = {k: latest(runs, model, version, k) for k in (1, 2, 3)}
         _agent_table(model, version, scores(by_id, repeats, detected))
+        if fitted and f"{model} {version}" in fitted.tables:
+            pairs = confidence.graded([(by_id[i], run) for i, run in repeats[1].items()], fitted.key, fitted.threshold)
+            _reliability(fitted.key, confidence.check(fitted.tables[f"{model} {version}"], pairs))
     return 0
+
+
+def _reliability(key: str, found: confidence.Reliability) -> None:
+    print(f"  confidence, by the key {key}: bin, stated, observed share right")
+    for name, stated, observed in found.bins:
+        print(f"    {name:<10}{stated:<8}{observed}")
+    (score, low, high), (base, base_low, base_high) = found.brier, found.constant
+    print(f"  Brier score {score:.3f} [{low:.3f}, {high:.3f}]; a constant forecast at the tuning share right: "
+          f"{base:.3f} [{base_low:.3f}, {base_high:.3f}]. Lower is better.")  # fmt: skip
 
 
 def _agent_table(model: str, version: str, found: AgentScores) -> None:
@@ -371,4 +389,27 @@ async def _run(settings: Settings, name: str, budget: float, model_id: str | Non
     total = sum(run["run"]["cost_usd"] for run in read_runs(path))
     stop = f" Stopped before {runner.stopped_at.id}: it could pass the budget." if runner.stopped_at else ""
     print(f"Spent ${runner.spent:.3f} now; ${total:.3f} on every stored run.{stop}")
+    return 0
+
+
+def _confidence(settings: Settings) -> int:
+    """Fit the confidence table on the tuning runs: choose the key by Brier score, then write the table."""
+    config = BenchConfig.load()
+    by_id = {case.id: case for case in cases.read(config.cases_file("tune"))}
+    runs = [run for run in read_runs(config.root / "runs.jsonl") if run["case"] in by_id]
+    groups = {f"{model} {version}": [(by_id[i], run) for i, run in latest(runs, model, version).items()]
+              for model, version in dict.fromkeys((run["model"], run["prompt_version"]) for run in runs)}  # fmt: skip
+    if not groups:
+        print("No tuning runs are stored: there is nothing to fit.")
+        return 2
+    threshold = settings.detector.threshold
+    main = groups.get(f"{settings.agent.model} {PROMPT_VERSION}") or next(iter(groups.values()))
+    key, briers = confidence.choose(main, threshold)
+    print("Brier score of each key on the tuning runs: " + ", ".join(f"{k} {b:.4f}" for k, b in briers.items()))
+    fitted = confidence.table(groups, key, threshold)
+    TABLE.write_text(json.dumps(fitted.to_json(), indent=2) + "\n")
+    print(f"Chose {key}; wrote {TABLE.relative_to(config.root.parent)}:")
+    for name, found in fitted.tables.items():
+        print(f"  {name}: share right {found['base_rate']}; " + ", ".join(
+            f"{b} {v['right']}/{v['runs']} -> {v['confidence']}" for b, v in found["bins"].items()))  # fmt: skip
     return 0

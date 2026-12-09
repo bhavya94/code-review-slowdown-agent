@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from review_health.agent.checker import check, cited
+from review_health.agent.confidence import NO_TABLE, TEMPLATE, ConfidenceTable, uncalibrated
 from review_health.agent.meter import CapHit, CostMeter
 from review_health.agent.model import ModelClient, ModelError, ModelReply, Usage
 from review_health.agent.prompt import PROMPT, PROMPT_VERSION, first_facts, first_message
@@ -44,12 +45,15 @@ class Step:
 class Investigator:
     """Owns the loop and the caps of one run. `model` is None when no model key is set: the run gives a template.
 
-    `on_step` is awaited with each step as it happens, so a caller can save it.
+    `on_step` is awaited with each step as it happens, so a caller can save it. `confidence` is the bench's table;
+    with none, or with no row for the model and prompt version, a report's confidence stays null.
     """
 
     def __init__(self, model: ModelClient | None, tools: Tools, rules: AgentRules, meter: CostMeter,
-                 on_step: Callable[[Step], Awaitable[None]] | None = None) -> None:  # fmt: skip
+                 on_step: Callable[[Step], Awaitable[None]] | None = None,
+                 confidence: ConfidenceTable | None = None) -> None:  # fmt: skip
         self._model = model
+        self._confidence = confidence
         self._tools = tools
         self._rules = rules
         self._meter = meter
@@ -74,13 +78,19 @@ class Investigator:
                 outcome = "max_seconds"
             except ModelError as error:
                 outcome = f"model_error:{error.code}"
+        confidence, note = None, uncalibrated(TEMPLATE)
         if isinstance(outcome, Report):
             body, rendered, ids = outcome.model_dump(), render(outcome, self._tools.ledger.facts), cited(outcome)
+            note = uncalibrated(NO_TABLE)
+            if self._confidence and self._model:
+                shown = {fact_id: self._tools.ledger.facts[fact_id] for fact_id in ids}
+                confidence, note = self._confidence.lookup(self._model.model_id, PROMPT_VERSION, outcome, shown)
         else:
             body, ids = template_report(finding, period, outcome)
             rendered = body
-        return {"report": body, "rendered": rendered, "confidence": None, "confidence_status": "not_calibrated",
-                "evidence": [self._evidence(fact_id) for fact_id in ids],
+        status = "not_calibrated" if confidence is None else "calibrated_on_planted_problems"
+        return {"report": body, "rendered": rendered, "confidence": confidence, "confidence_status": status,
+                "confidence_note": note, "evidence": [self._evidence(fact_id) for fact_id in ids],
                 "run": self._record(outcome, time.monotonic() - started)}  # fmt: skip
 
     async def _loop(self, model: ModelClient, first: str) -> Report | str:
