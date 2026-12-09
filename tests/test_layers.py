@@ -11,6 +11,7 @@ ORDER = [
     ["signals"],
     ["finding"],
     ["sync", "recount", "agent"],
+    ["bench"],
     ["api"],
     ["cli"],
 ]
