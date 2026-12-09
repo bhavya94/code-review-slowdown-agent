@@ -4,8 +4,9 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from review_health.config import DetectorRules
+from review_health.finding.breakdown import breakdown
 from review_health.finding.detector import judge
-from review_health.finding.facts import Fact, fact
+from review_health.finding.facts import Fact, JudgedFact, fact
 from review_health.signals.definitions import SIGNALS, Records, caveats, first_review, hours, opened_in
 from review_health.signals.periods import Period
 from review_health.store.records import to_text
@@ -87,6 +88,11 @@ class FindingService:
         headline = max(unusual, key=lambda entry: abs(entry.score or 0)).signal if unusual else None
         return Finding(repo, str(period), [str(earlier) for earlier in baseline], to_text(synced_through), entries,
                        caveats(period, records), headline)  # fmt: skip
+
+    async def breakdown(self, repo: str, period: Period, signal: str, split: str) -> list[JudgedFact]:
+        """`signal` cut by `split`: per group, its judged fact and its judged share. See `breakdown.py`."""
+        records, _ = await self.records(repo, period.baseline()[0], period)
+        return breakdown(signal, split, period, records, self._rules)
 
     async def pull_requests(self, repo: str, period: Period) -> list[PullRequestRow]:
         records, _ = await self.records(repo, period, period)
