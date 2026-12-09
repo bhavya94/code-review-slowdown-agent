@@ -17,7 +17,7 @@ from review_health.agent.prompt import PROMPT, PROMPT_VERSION, first_facts, firs
 from review_health.agent.render import render
 from review_health.agent.report import Report
 from review_health.agent.template import template_report
-from review_health.agent.tools import SPECS, Tools
+from review_health.agent.tools import SPECS, ToolResult, Tools
 from review_health.config import AgentRules
 from review_health.finding.facts import JudgedFact
 from review_health.finding.service import Finding
@@ -103,12 +103,14 @@ class Investigator:
                 continue
             results = []
             for call in reply.calls:
-                if call.name != "submit_report":
-                    if tool_calls == self._rules.max_tool_calls:
-                        raise CapHit("max_tool_calls")
-                    tool_calls += 1
                 started = time.monotonic()
-                result = await self._tools.call(call.name, call.input, step=len(self.steps) + 1)
+                if call.name != "submit_report" and tool_calls == self._rules.max_tool_calls:
+                    result = ToolResult(
+                        error=f"No tool calls are left: the cap is {tool_calls}. Call submit_report now."
+                    )
+                else:
+                    tool_calls += call.name != "submit_report"
+                    result = await self._tools.call(call.name, call.input, step=len(self.steps) + 1)
                 error = result.error
                 if result.report is not None:
                     self.checker_errors.append(check(result.report, self._tools.ledger.facts))

@@ -85,12 +85,6 @@ async def test_an_unknown_tool_and_a_bad_input_come_back_to_the_model(nine_weeks
 @pytest.mark.parametrize(
     ("turns", "spent_before", "caps", "cap"),
     [
-        (
-            [Turn(calls=[("signal_history", {"signal": "prs_opened"})] * 3)],
-            0.0,
-            {"max_tool_calls": 2},
-            "max_tool_calls",
-        ),
         ([LOOK, LOOK, LOOK], 0.0, {"max_turns": 2}, "max_turns"),
         ([Turn(calls=LOOK.calls, seconds=5)], 0.0, {"max_seconds": 0.05}, "max_seconds"),
         ([LOOK, SUBMIT], 0.0, {"max_dollars_per_run": 0.01}, "max_dollars_per_run"),  # the first turn costs $0.014
@@ -103,6 +97,18 @@ async def test_each_cap_ends_the_run_with_a_template_that_names_it(
     saved, _ = await investigate(nine_weeks_db, turns, spent_before, **caps)
     assert (saved["run"]["kind"], saved["run"]["reason"], saved["report"]["likely_cause"]) == ("template", cap, "none")
     assert saved["report"]["summary"].startswith("A model did not write this report, because the ")
+
+
+async def test_a_tool_call_past_the_cap_gets_an_error_and_the_run_goes_on(nine_weeks_db: Path) -> None:
+    three = Turn(calls=[("signal_history", {"signal": "prs_opened"})] * 3)
+    saved, model = await investigate(nine_weeks_db, [three, SUBMIT], max_tool_calls=2)
+    assert model is not None and (saved["run"]["kind"], saved["run"]["model_turns"]) == ("model", 2)
+    results = model.requests[1]["messages"][-1]["content"]
+    assert [result.get("is_error", False) for result in results] == [False, False, True]
+    assert results[2]["content"] == "No tool calls are left: the cap is 2. Call submit_report now."
+    # A model that never stops calling tools still meets the cap on turns.
+    endless, _ = await investigate(nine_weeks_db, [three, three, three], max_tool_calls=2, max_turns=2)
+    assert endless["run"]["reason"] == "max_turns"
 
 
 async def test_one_failed_check_gets_exactly_one_repair_turn(nine_weeks_db: Path) -> None:
