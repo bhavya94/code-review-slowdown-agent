@@ -26,7 +26,8 @@ def test_rules_come_from_the_toml_file(tmp_path: Path) -> None:
         '[store]\ndatabase = "/srv/review-health/review_health.db"\n[sync]\nhistory_days = 120\n'
         "[detector]\nthreshold = 4.0\nwatch = 2.5\nrelative_floor = 0.2\nmin_n = 8\n"
         "[detector.absolute_floors]\nhours = 2.0\n"
-        '[agent]\nmodel = "claude-sonnet-5-5"\nmax_dollars_per_run = 0.5\nmax_dollars_total = 2.0\n'
+        '[agent]\nmodel = "claude-sonnet-5-5"\nmax_tool_calls = 4\nmax_turns = 6\nmax_seconds = 30\n'
+        "max_dollars_per_run = 0.5\nmax_dollars_total = 2.0\n"
         "[agent.prices.claude-sonnet-5-5]\ninput = 2.0\noutput = 10.0\ncache_write = 2.5\ncache_read = 0.1\n"
     )
     settings = Settings.load({}, config)

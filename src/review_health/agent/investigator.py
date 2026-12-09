@@ -1,0 +1,157 @@
+"""The harness: one model in a loop with read-only tools, under caps, and code that checks what the model writes.
+
+The model proposes; code decides what leaves the service. A report that passes the checker is saved with its numbers
+filled in by code. A cap, a model error, or a second failed check gives the template report instead.
+"""
+
+import asyncio
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import asdict, dataclass, field
+from typing import Any
+
+from review_health.agent.checker import check, cited
+from review_health.agent.meter import CapHit, CostMeter
+from review_health.agent.model import ModelClient, ModelError, ModelReply, Usage
+from review_health.agent.prompt import PROMPT, PROMPT_VERSION, first_facts, first_message
+from review_health.agent.render import render
+from review_health.agent.report import Report
+from review_health.agent.template import template_report
+from review_health.agent.tools import SPECS, Tools
+from review_health.config import AgentRules
+from review_health.finding.facts import JudgedFact
+from review_health.finding.service import Finding
+from review_health.signals.periods import Period
+
+REPAIR = "The report did not pass the checker. Fix each problem, then call submit_report again.\n"
+REMINDER = "Call submit_report with your report now. The run ends without a report otherwise."
+
+
+@dataclass(frozen=True)
+class Step:
+    """One step of a run: a model turn, with its tokens, or a tool call, with its input and the facts it returned."""
+
+    number: int
+    kind: str  # model or tool
+    seconds: float
+    usage: Usage = field(default_factory=Usage)
+    tool: str | None = None
+    input: dict[str, Any] | None = None
+    fact_ids: tuple[str, ...] = ()
+    error: str | None = None
+
+
+class Investigator:
+    """Owns the loop and the caps of one run. `model` is None when no model key is set: the run gives a template.
+
+    `on_step` is awaited with each step as it happens, so a caller can save it.
+    """
+
+    def __init__(self, model: ModelClient | None, tools: Tools, rules: AgentRules, meter: CostMeter,
+                 on_step: Callable[[Step], Awaitable[None]] | None = None) -> None:  # fmt: skip
+        self._model = model
+        self._tools = tools
+        self._rules = rules
+        self._meter = meter
+        self._on_step = on_step
+        self.steps: list[Step] = []
+        self.checker_errors: list[list[str]] = []
+
+    async def run(self, finding: Finding, period: Period) -> dict[str, Any]:
+        """Investigate the finding and return the saved report: text, confidence, evidence and the run record."""
+        started = time.monotonic()
+        facts = first_facts(finding, period)
+        self._tools.ledger.add(facts, step=0, tool="first_message")
+        outcome: Report | str = "no_model_key"
+        if self._model is not None:
+            try:
+                async with asyncio.timeout(self._rules.max_seconds):
+                    outcome = await self._loop(self._model, first_message(finding, facts))
+            except CapHit as hit:
+                outcome = hit.cap
+            except TimeoutError:
+                outcome = "max_seconds"
+            except ModelError as error:
+                outcome = f"model_error:{error.code}"
+        if isinstance(outcome, Report):
+            body, rendered, ids = outcome.model_dump(), render(outcome, self._tools.ledger.facts), cited(outcome)
+        else:
+            body, ids = template_report(finding, period, outcome)
+            rendered = body
+        return {"report": body, "rendered": rendered, "confidence": None, "confidence_status": "not_calibrated",
+                "evidence": [self._evidence(fact_id) for fact_id in ids],
+                "run": self._record(outcome, time.monotonic() - started)}  # fmt: skip
+
+    async def _loop(self, model: ModelClient, first: str) -> Report | str:
+        messages: list[Any] = [{"role": "user", "content": first}]
+        turns = tool_calls = 0
+        reminded = False
+        while True:
+            if turns == self._rules.max_turns:
+                raise CapHit("max_turns")
+            self._meter.check()
+            reply = await self._turn(model, messages)
+            turns += 1
+            messages.append({"role": "assistant", "content": reply.content})
+            if reply.stop_reason == "refusal":
+                return "model_refused"
+            if not reply.calls:
+                if reminded:
+                    return "no_report"
+                reminded = True
+                messages.append({"role": "user", "content": REMINDER})
+                continue
+            results = []
+            for call in reply.calls:
+                if call.name != "submit_report":
+                    if tool_calls == self._rules.max_tool_calls:
+                        raise CapHit("max_tool_calls")
+                    tool_calls += 1
+                started = time.monotonic()
+                result = await self._tools.call(call.name, call.input, step=len(self.steps) + 1)
+                error = result.error
+                if result.report is not None:
+                    self.checker_errors.append(check(result.report, self._tools.ledger.facts))
+                    error = (REPAIR + "\n".join(f"- {problem}" for problem in self.checker_errors[-1])
+                             if self.checker_errors[-1] else None)  # fmt: skip
+                await self._step("tool", started, tool=call.name, input=call.input, fact_ids=result.fact_ids,
+                                 error=error)  # fmt: skip
+                if result.report is not None and error is None:
+                    return result.report
+                if result.report is not None and len(self.checker_errors) == 2:
+                    return "checker_failed_twice"
+                results.append({"type": "tool_result", "tool_use_id": call.id, "content": error or result.content}
+                               | ({"is_error": True} if error else {}))  # fmt: skip
+            messages.append({"role": "user", "content": results})
+
+    async def _turn(self, model: ModelClient, messages: list[Any]) -> ModelReply:
+        started = time.monotonic()
+        reply = await model.turn(PROMPT.replace("MAX_TOOL_CALLS", str(self._rules.max_tool_calls)), SPECS, messages)
+        self._meter.add(reply.usage)
+        await self._step("model", started, usage=reply.usage)
+        return reply
+
+    async def _step(self, kind: str, started: float, **details: Any) -> None:
+        step = Step(len(self.steps) + 1, kind, round(time.monotonic() - started, 3), **details)
+        self.steps.append(step)
+        if self._on_step:
+            await self._on_step(step)
+
+    def _evidence(self, cited_id: str) -> dict[str, Any]:
+        fact, (step, tool) = self._tools.ledger.facts[cited_id], self._tools.ledger.sources[cited_id]
+        judgment = None
+        if isinstance(fact, JudgedFact):
+            judgment = {"center": fact.center, "score": fact.score, "status": fact.status, "direction": fact.direction}
+        return {"id": fact.id, "value": fact.value, "unit": fact.unit, "n": fact.n, "judgment": judgment, "step": step,
+                "tool": tool}  # fmt: skip
+
+    def _record(self, outcome: Report | str, seconds: float) -> dict[str, Any]:
+        usage = sum((step.usage for step in self.steps), Usage())
+        return {"kind": "model" if isinstance(outcome, Report) else "template",
+                "reason": None if isinstance(outcome, Report) else outcome,
+                "steps": len(self.steps), "model_turns": sum(step.kind == "model" for step in self.steps),
+                "tool_calls": sum(step.kind == "tool" for step in self.steps),
+                "repairs": len([errors for errors in self.checker_errors if errors]),
+                "checker_errors": self.checker_errors, **asdict(usage), "cost_usd": round(self._meter.spent, 6),
+                "wall_seconds": round(seconds, 3), "model": self._model.model_id if self._model else None,
+                "prompt_version": PROMPT_VERSION}  # fmt: skip
