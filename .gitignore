@@ -1,8 +1,11 @@
 # Secrets
 .env
 
-# The SQLite database folder
+# The SQLite database folder, and a database that --database puts anywhere else
 data/
+*.db
+*.db-wal
+*.db-shm
 
 # Python and tool caches
 .venv/
