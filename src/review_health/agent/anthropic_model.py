@@ -32,8 +32,9 @@ def strict_schema(model: type[BaseModel]) -> dict[str, Any]:
 
 
 class AnthropicModel:
-    """Sends each turn to the Messages API: strict tools, tool choice on auto, adaptive thinking at an explicit
-    effort, and the tools and system prompt cached, with automatic caching for the growing conversation.
+    """Sends each turn to the Messages API: strict tools, tool choice on auto, and adaptive thinking at an explicit
+    effort. The one cache breakpoint sits on the system prompt, so it caches the tools and the system prompt, the
+    prefix that every run shares. The conversation after it is not cached: a run is too short to read it back.
     """
 
     def __init__(self, api_key: SecretStr, rules: AgentRules) -> None:
@@ -41,20 +42,18 @@ class AnthropicModel:
         self._rules = rules
         self._client = anthropic.AsyncAnthropic(api_key=api_key.get_secret_value(), timeout=rules.max_seconds)
 
-    async def turn(self, system: str, tools: Sequence[ToolSpec], messages: list[Any]) -> ModelReply:
+    def request(self, system: str, tools: Sequence[ToolSpec], messages: list[Any]) -> dict[str, Any]:
+        """The arguments of one Messages API call."""
         tool_params = [ToolParam(name=tool.name, description=tool.description, strict=True,
                                  input_schema=strict_schema(tool.input_model)) for tool in tools]  # fmt: skip
+        return {"model": self.model_id, "max_tokens": self._rules.max_tokens,
+                "system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+                "tools": tool_params, "messages": messages, "thinking": {"type": "adaptive"},
+                "output_config": {"effort": self._rules.effort}}  # fmt: skip
+
+    async def turn(self, system: str, tools: Sequence[ToolSpec], messages: list[Any]) -> ModelReply:
         try:
-            response = await self._client.messages.create(
-                model=self.model_id,
-                max_tokens=self._rules.max_tokens,
-                system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-                tools=tool_params,
-                messages=messages,
-                thinking={"type": "adaptive"},
-                output_config={"effort": self._rules.effort},
-                cache_control={"type": "ephemeral"},
-            )
+            response = await self._client.messages.create(**self.request(system, tools, messages))
         except anthropic.APITimeoutError as error:
             raise _failed("timeout", error) from error
         except anthropic.APIConnectionError as error:
