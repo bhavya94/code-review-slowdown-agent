@@ -14,7 +14,7 @@ from review_health.finding.facts import Fact, JudgedFact
 PLACEHOLDER = re.compile(r"\{\{(fact|center|score):([^{}\s]+)\}\}")
 """`{{fact:ID}}` is the fact's value. `{{center:ID}}` and `{{score:ID}}` are its baseline center and its score."""
 SENTENCE_END = re.compile(r"[.!?]+(?:\s+|$)")
-SENTENCES = {"summary": (2, 4), "reason": (1, 2), "meaning": (1, 2)}
+SENTENCES = {"summary": (1, 5), "reason": (1, 3), "meaning": (1, 3)}
 MOST_ACTIONS = 3
 
 

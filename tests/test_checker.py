@@ -79,7 +79,10 @@ def test_a_likely_cause_needs_a_supported_check() -> None:
 
 
 def test_the_counts_and_a_center_of_a_plain_fact_are_caught() -> None:
-    errors = check(report(summary="Slow.", actions=["Look.", "Ask.", "Wait.", "Repeat."],
-                          meaning=f"One waited {{{{center:{ONE_PR.id}}}}}."), LEDGER)  # fmt: skip
-    assert errors == ["summary has 1 sentences; it needs 2 to 4.", "actions has 4 items; the most is 3.",
+    assert check(report(summary="Slow.", meaning="Authors wait. Reviews lag. Bots fill in."), LEDGER) == []
+    meaning = f"One waited {{{{center:{ONE_PR.id}}}}}. Then more. And more. Too long."
+    errors = check(report(summary="Slow. Slower. Slowest. Still slow. Very slow. Stuck.",
+                          actions=["Look.", "Ask.", "Wait.", "Repeat."], meaning=meaning), LEDGER)  # fmt: skip
+    assert errors == ["summary has 6 sentences; it needs 1 to 5.", "meaning has 4 sentences; it needs 1 to 3.",
+                      "actions has 4 items; the most is 3.",
                       f"meaning asks for the center of {ONE_PR.id}, which has none."]  # fmt: skip
