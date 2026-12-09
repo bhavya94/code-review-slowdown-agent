@@ -75,7 +75,8 @@ Imports point down only. `tests/test_layers.py` parses every import and enforces
 3. `github`: the GitHub client and the page parser.
 4. `signals`: periods and the signal definitions.
 5. `finding`: facts, the usual-or-unusual decision, and the finding service.
-6. `sync`, `recount`: the sync job, and a second count through another API.
+6. `sync`, `recount`, `agent`: the sync job, a second count through another API, and the agent that investigates a
+   finding.
 7. `api`: the HTTP routes and the one error shape.
 8. `cli`: the one entry point, `review-health`. Only the CLI prints.
 
