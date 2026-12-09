@@ -6,6 +6,7 @@ import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,8 @@ import httpx
 from review_health.agent.model import FakeModel, Turn
 from review_health.api.app import create_app
 from review_health.config import Settings
+from review_health.store.records import Investigation
+from review_health.store.store import Store
 
 START = "/v1/repos/nordlys-labs/tide/review-health/investigations"
 WEEK = {"from": "2026-11-09", "to": "2026-11-16"}
@@ -97,3 +100,45 @@ async def test_no_model_key_gives_a_template_and_bad_requests_get_errors(nine_we
     assert (done["status"], done["model"], done["report"]["run"]["reason"]) == ("done", "none", "no_model_key")
     assert done["report"]["rendered"]["summary"].startswith("A model did not write this report, because no model key")
     assert [unknown.status_code, later.status_code, too_short.status_code] == [404, 409, 422]
+
+
+async def test_the_list_is_empty_before_a_run_and_holds_the_run_after(nine_weeks_db: Path) -> None:
+    async with service(nine_weeks_db, None) as client:
+        before = await client.get(START, params=WEEK)
+        started = await client.post(START, params=WEEK)
+        run_id = (await finished(client, started.json()["id"]))["id"]
+        after = await client.get(START, params=WEEK)
+        never_synced = await client.get("/v1/repos/nordlys-labs/ebb/review-health/investigations", params=WEEK)
+    assert (before.status_code, before.json(), never_synced.json()) == (200, [], [])
+    assert [(run["id"], run["status"], run["model"], run["link"]) for run in after.json()] == [
+        (run_id, "done", "none", f"/v1/investigations/{run_id}")
+    ]
+    assert "report" not in after.json()[0] and "summary" not in after.text
+
+
+async def test_the_list_holds_only_the_period_newest_first(nine_weeks_db: Path) -> None:
+    def run(run_id: str, period: str, model: str, hour: int) -> Investigation:
+        synced, started = datetime(2026, 11, 20, tzinfo=UTC), datetime(2026, 11, 21, hour, tzinfo=UTC)
+        return Investigation(run_id, "nordlys-labs/tide", period, synced, model, "3", "done", started,
+                             started + timedelta(seconds=31), 0.15, json.dumps({"report": {}}))  # fmt: skip
+
+    store = await Store.open(nine_weeks_db)
+    await store.upsert([run("5d0c1e7a9b2f4c3d8e6a1b0c9d8e7f6a", "2026-11-09..2026-11-16", "claude-opus-5-5", 11),
+                        run("0b8e2f4a6c1d3e5f7a9b0c2d4e6f8a1b", "2026-11-09..2026-11-16", "none", 9),
+                        run("9a7c5e3b1d0f2a4c6e8b0d1f3a5c7e9b", "2026-11-02..2026-11-09", "none", 10)])  # fmt: skip
+    await store.close()
+    async with service(nine_weeks_db, None) as client:
+        listed = (await client.get(START, params=WEEK)).json()
+    assert [(item["id"][:4], item["model"]) for item in listed] == [("5d0c", "claude-opus-5-5"), ("0b8e", "none")]
+    assert listed[1] == {"id": "0b8e2f4a6c1d3e5f7a9b0c2d4e6f8a1b", "status": "done", "model": "none",
+                         "prompt_version": "3", "started_at": "2026-11-21T09:00:00Z",
+                         "finished_at": "2026-11-21T09:00:31Z", "cost_usd": 0.15,
+                         "link": "/v1/investigations/0b8e2f4a6c1d3e5f7a9b0c2d4e6f8a1b"}  # fmt: skip
+
+
+async def test_the_list_refuses_bad_dates(nine_weeks_db: Path) -> None:
+    async with service(nine_weeks_db, None) as client:
+        too_short = await client.get(START, params={"from": "2026-11-09", "to": "2026-11-12"})
+        no_such_day = await client.get(START, params={"from": "2026-11-31", "to": "2026-12-07"})
+    assert [(reply.status_code, reply.json()["error"]["code"]) for reply in (too_short, no_such_day)] == [
+        (422, "invalid_period"), (422, "invalid_request")]  # fmt: skip
