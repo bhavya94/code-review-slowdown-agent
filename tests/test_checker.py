@@ -28,7 +28,7 @@ def report(**changes: Any) -> Report:
              "just inside the threshold.", "fact_ids": [REVIEWS.id]},
         ],
         "likely_cause": "none",
-        "meaning": "Authors wait far longer for a first look.",
+        "meaning": f"Authors wait far longer for a first look; the median rests on {{{{n:{WAIT.id}}}}} waits.",
         "actions": ["Ask the regular reviewers whether bot reviews replaced their own."],
     }  # fmt: skip
     return Report.model_validate(good | changes)
@@ -41,6 +41,7 @@ def test_a_sound_report_passes_and_renders_its_numbers() -> None:
     assert rendered["summary"] == ("The median wait for a first review rose to 20.75 hours against a usual 1.65 hours. "
                                    "Bots wrote 84% of the review events.")  # fmt: skip
     assert rendered["checks"][1]["reason"] == "Review pairs fell to 57, a score of -3.22, just inside the threshold."
+    assert rendered["meaning"] == "Authors wait far longer for a first look; the median rests on 68 waits."
     assert cited(sound) == [WAIT.id, BOTS.id, REVIEWS.id, OPENED.id]
 
 

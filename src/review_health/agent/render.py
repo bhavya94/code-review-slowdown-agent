@@ -27,6 +27,8 @@ def render_text(text: str, facts: Mapping[str, Fact]) -> str:
         kind, fact = match[1], facts[match[2]]
         if kind == "fact":
             return shown(fact.value, fact.unit)
+        if kind == "n":
+            return shown(fact.n, "count")
         assert isinstance(fact, JudgedFact)  # the checker refuses a center or a score of a plain fact
         return shown(fact.center, fact.unit) if kind == "center" else shown(fact.score, "count")
 

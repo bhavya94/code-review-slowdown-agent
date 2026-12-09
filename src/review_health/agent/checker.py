@@ -11,8 +11,9 @@ from review_health.agent.causes import CAUSES
 from review_health.agent.report import Report
 from review_health.finding.facts import Fact, JudgedFact
 
-PLACEHOLDER = re.compile(r"\{\{(fact|center|score):([^{}\s]+)\}\}")
-"""`{{fact:ID}}` is the fact's value. `{{center:ID}}` and `{{score:ID}}` are its baseline center and its score."""
+PLACEHOLDER = re.compile(r"\{\{(fact|center|score|n):([^{}\s]+)\}\}")
+"""`{{fact:ID}}` is the fact's value, and `{{n:ID}}` its sample size. `{{center:ID}}` and `{{score:ID}}` are a judged
+fact's baseline center and its score."""
 SENTENCE_END = re.compile(r"[.!?]+(?:\s+|$)")
 SENTENCES = {"summary": (1, 5), "reason": (1, 3), "meaning": (1, 3)}
 MOST_ACTIONS = 3
