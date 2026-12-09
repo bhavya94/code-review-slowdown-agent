@@ -17,13 +17,12 @@ from review_health.agent.anthropic_model import AnthropicModel
 from review_health.agent.confidence import TABLE, ConfidenceTable
 from review_health.agent.prompt import PROMPT_VERSION
 from review_health.api.app import create_app
-from review_health.bench import cases, confidence, support
+from review_health.bench import cases, confidence, gate
 from review_health.bench.config import SETS, BenchConfig, HeldOutClosed
-from review_health.bench.detection import MOST_FLAGS, DetectorScores, choose, flagged, sweep, untouched
-from review_health.bench.detection import scores as detector_scores
+from review_health.bench.detection import MOST_FLAGS, DetectorScores, choose, flagged, sweep
 from review_health.bench.history import History
 from review_health.bench.runner import ALL_CASES, Runner, agreement, draw, latest, read_runs
-from review_health.bench.scores import PLANTED, AgentScores, scores
+from review_health.bench.scores import AgentScores
 from review_health.bench.snapshot import Snapshot
 from review_health.config import Settings
 from review_health.finding.service import FindingService, NotCovered
@@ -66,9 +65,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     build = benches.add_parser("cases", help="build a set's case list from bench/bench.toml and the snapshots")
     build.add_argument("--set", dest="name", choices=SETS, default="tune", help="the repositories to build from")
     benches.add_parser("tune", help="try each detector threshold on the tuning repositories; held-out ones never")
-    score = benches.add_parser("score", help="score layers 1 and 2 on a set's committed case list")
+    score = benches.add_parser("score", help="score the three layers on a set's committed case list, in full")
     score.add_argument("--set", dest="name", choices=SETS, default="tune", help="the repositories to score")
     benches.add_parser("confidence", help="fit the confidence table on the tuning runs, and write it")
+    benches.add_parser("table", help="every score of every open set, as one table, with no model")
+    gated = benches.add_parser("gate", help="compare every score with bench/baseline.json; exit 1 if one fell")
+    gated.add_argument("--update", action="store_true", help="write the current scores as the new baseline")
     paid = benches.add_parser("run", help="the one paid command: the real model on a set's drawn cases")
     paid.add_argument("--budget", type=float, required=True, help="the most this command may spend, in dollars")
     paid.add_argument("--model", help="a model with a price row in the TOML file, instead of the TOML file's model")
@@ -93,6 +95,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit(asyncio.run(_fitness(settings)))
     elif args.command == "bench" and args.action == "tune":
         raise SystemExit(asyncio.run(_tune(settings)))
+    elif args.command == "bench" and args.action == "table":
+        raise SystemExit(asyncio.run(_table(settings)))
+    elif args.command == "bench" and args.action == "gate":
+        raise SystemExit(asyncio.run(_gate(settings, args.update)))
     elif args.command == "bench" and args.action == "confidence":
         raise SystemExit(_confidence(settings))
     elif args.command == "bench" and args.action == "run":
@@ -276,51 +282,85 @@ def _detector_table(table: list[DetectorScores]) -> None:
         print(f"{row.threshold:>9} {row.watch:>5}  " + "".join(f"{str(cell):<26}" for cell in cells))
 
 
-async def _score(settings: Settings, name: str) -> int:
-    """Layers 1 and 2 on one set's committed case list, under the TOML file's thresholds."""
-    config, rules = BenchConfig.load(), settings.detector
+async def _measured(settings: Settings, name: str) -> gate.Measured:
+    """Every score of one set. Raises HeldOutClosed for the held-out set before the freeze."""
+    config = BenchConfig.load()
+    repos = config.repos(name)
+    listed, runs = cases.read(config.cases_file(name)), read_runs(config.root / "runs.jsonl")
+    history = await History.open([config.snapshot(repo) for repo in repos], settings.detector)
     try:
-        repos = config.repos(name)
+        return await gate.measure(history, config, repos, listed, runs, settings.detector, ConfidenceTable.load())
+    finally:
+        await history.close()
+
+
+async def _score(settings: Settings, name: str) -> int:
+    """The three layers of one set, in full, under the TOML file's thresholds."""
+    try:
+        found = await _measured(settings, name)
     except HeldOutClosed as closed:
         print(closed)
         return 2
-    listed = cases.read(config.cases_file(name))
-    history = await History.open([config.snapshot(repo) for repo in repos], rules)
-    try:
-        periods = await untouched(history, config, repos, rules)
-        layer1 = await detector_scores(history, periods, [case for case in listed if case.plant == "slowdown"], rules)
-        results = await support.judge(history, listed, rules)
-    finally:
-        await history.close()
-    layer2 = support.scores(results)
-    print(f"The {name} set: {', '.join(repos)}. {len(listed)} cases; {len(periods)} untouched periods.")
-    print(
-        "Each share has its count and a 90% bootstrap interval over cases. Cases of one repository are not independent."
-    )
+    print(f"The {name} set: {', '.join(BenchConfig.load().repositories[name])}. {found.cases} cases; "
+          f"{found.periods} untouched periods.")  # fmt: skip
+    print("Each share has its count and a 90% bootstrap interval over cases. Cases of one repository are not "
+          "independent, so the intervals are too narrow.")  # fmt: skip
     print("\nLayer 1, the detector: is the wait flagged (unusual and up)?")
-    _detector_table([layer1])
+    _detector_table([found.layer1])
     print("\nLayer 2, the cause rules: on the full ledger of each judged case, which causes may be supported?")
     print(f"{'plant':<16}{'cases':>6}{'judged':>7}  {'planted cause':<26}{'and another too':<26}{'no cause':<26}"
           "other causes that may be supported")  # fmt: skip
-    for row in layer2:
+    for row in found.layer2:
         others = ", ".join(f"{cause} {count}" for cause, count in row.others.most_common())
         cells = (row.supportable, row.ambiguous, row.restraint)
         print(f"{row.plant:<16}{row.cases:>6}{row.judged:>7}  " + "".join(f"{str(c):<26}" for c in cells) + others)
-    by_id = {case.id: case for case in listed}
-    detected = [result.flagged for result in results if result.case.plant in PLANTED]
-    runs = [run for run in read_runs(config.root / "runs.jsonl") if run["case"] in by_id]
-    fitted = ConfidenceTable.load()
-    for model, version in dict.fromkeys((run["model"], run["prompt_version"]) for run in runs):
-        repeats = {k: latest(runs, model, version, k) for k in (1, 2, 3)}
-        _agent_table(model, version, scores(by_id, repeats, detected))
-        if fitted and f"{model} {version}" in fitted.tables:
-            pairs = confidence.graded([(by_id[i], run) for i, run in repeats[1].items()], fitted.key, fitted.threshold)
-            _reliability(fitted.key, confidence.check(fitted.tables[f"{model} {version}"], pairs))
+    for name_version, agent in found.layer3.items():
+        model, version = name_version.split(" ")
+        _agent_table(model, version, agent)
+        if name_version in found.reliability:
+            _reliability(found.reliability[name_version])
     return 0
 
 
-def _reliability(key: str, found: confidence.Reliability) -> None:
-    print(f"  confidence, by the key {key}: bin, stated, observed share right")
+async def _table(settings: Settings) -> int:
+    """`make bench`: every score of every open set, as one table."""
+    columns = {}
+    for name in SETS:
+        try:
+            columns[name] = gate.flat(await _measured(settings, name))
+        except HeldOutClosed:
+            continue
+    print("Every bench score: the share, its count and a 90% bootstrap interval over cases.")
+    print(f"{'score':<52}" + "".join(f"{name:<34}" for name in columns))
+    for row in dict.fromkeys(row for found in columns.values() for row in found):
+        print(f"{row:<52}" + "".join(f"{str(found.get(row, '')):<34}" for found in columns.values()))
+    return 0
+
+
+async def _gate(settings: Settings, update: bool) -> int:
+    """`make gate`: each score against the committed baseline. The exit code is 1 when one fell past the margin."""
+    path, now = BenchConfig.load().root / "baseline.json", dict[str, float | None]()
+    for name in SETS:
+        try:
+            found = gate.flat(await _measured(settings, name))
+        except HeldOutClosed:
+            continue
+        now |= {f"{name}/{row}": value.value for row, value in found.items()}
+    if update:
+        gate.write_baseline(path, 0.02, now)
+        print(f"Wrote {len(now)} scores to {path.name}, with a margin of 0.02.")
+        return 0
+    margin, baseline = gate.read_baseline(path)
+    fell = gate.fallen(baseline, now, margin)
+    print(f"{len(baseline)} scores against the baseline, with a margin of {margin}: "
+          + (f"{len(fell)} fell." if fell else "none fell."))  # fmt: skip
+    for line in fell:
+        print(f"  {line}")
+    return 1 if fell else 0
+
+
+def _reliability(found: confidence.Reliability) -> None:
+    print("  confidence, by the key in config/confidence.json: bin, stated, observed share right")
     for name, stated, observed in found.bins:
         print(f"    {name:<10}{stated:<8}{observed}")
     (score, low, high), (base, base_low, base_high) = found.brier, found.constant

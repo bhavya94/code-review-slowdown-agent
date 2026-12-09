@@ -1,4 +1,4 @@
-.PHONY: setup test lint serve
+.PHONY: setup test lint serve bench gate
 
 setup:
 	uv sync
@@ -13,3 +13,9 @@ lint:
 
 serve:
 	uv run review-health serve
+
+bench:
+	uv run review-health bench table
+
+gate:
+	uv run review-health bench gate
