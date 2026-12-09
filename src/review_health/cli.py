@@ -15,7 +15,7 @@ from review_health import logs
 from review_health.api.app import create_app
 from review_health.bench import cases
 from review_health.bench.config import SETS, BenchConfig, HeldOutClosed
-from review_health.bench.detection import DetectorScores, choose, sweep
+from review_health.bench.detection import MOST_FLAGS, DetectorScores, choose, sweep
 from review_health.bench.history import History
 from review_health.bench.snapshot import Snapshot
 from review_health.config import Settings
@@ -239,8 +239,10 @@ async def _tune(settings: Settings) -> int:
     print(f"Layer 1 on the tuning repositories: {', '.join(repos)}. Shares with their counts and 90% intervals.")
     _detector_table(table)
     chosen = choose(table)
-    print(f"The rule picks threshold {chosen.threshold} and watch {chosen.watch}: the lowest threshold whose headline "
-          "flag rate is 10% or less, or else the lowest flag rate.")  # fmt: skip
+    why = "it is the lowest threshold whose headline flag rate is 10% or less"
+    if (chosen.flag_rate.value or 0.0) > MOST_FLAGS:
+        why = "no threshold has a headline flag rate of 10% or less, so the rule takes the lowest flag rate"
+    print(f"The rule picks threshold {chosen.threshold} and watch {chosen.watch}: {why}.")
     return 0
 
 
