@@ -15,6 +15,7 @@ from review_health import logs
 from review_health.api.app import create_app
 from review_health.bench import cases
 from review_health.bench.config import SETS, BenchConfig, HeldOutClosed
+from review_health.bench.detection import DetectorScores, choose, sweep
 from review_health.bench.history import History
 from review_health.bench.snapshot import Snapshot
 from review_health.config import Settings
@@ -57,6 +58,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     benches.add_parser("fitness", help="count, for every bench repository, the periods with enough waits to judge")
     build = benches.add_parser("cases", help="build a set's case list from bench/bench.toml and the snapshots")
     build.add_argument("--set", dest="name", choices=SETS, default="tune", help="the repositories to build from")
+    benches.add_parser("tune", help="try each detector threshold on the tuning repositories; held-out ones never")
     args = parser.parse_args(argv)
 
     settings = Settings.load()
@@ -74,6 +76,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit(asyncio.run(_recount(settings, args.repo, args.start, args.end)))
     elif args.command == "bench" and args.action == "fitness":
         raise SystemExit(asyncio.run(_fitness(settings)))
+    elif args.command == "bench" and args.action == "tune":
+        raise SystemExit(asyncio.run(_tune(settings)))
     elif args.command == "bench":
         raise SystemExit(asyncio.run(_cases(settings, args.name)))
     elif args.command == "snapshot":
@@ -218,3 +222,32 @@ async def _fitness(settings: Settings) -> int:
         finally:
             await history.close()
     return 0
+
+
+async def _tune(settings: Settings) -> int:
+    """Layer 1's threshold search, on the tuning repositories only, and the threshold that the fixed rule picks."""
+    config = BenchConfig.load()
+    if config.frozen:
+        print("The tuned values are frozen: bench.toml says frozen = true. Tuning has ended.")
+        return 2
+    repos = config.repos("tune")
+    history = await History.open([config.snapshot(repo) for repo in repos], settings.detector)
+    try:
+        table = await sweep(history, config, repos, settings.detector)
+    finally:
+        await history.close()
+    print(f"Layer 1 on the tuning repositories: {', '.join(repos)}. Shares with their counts and 90% intervals.")
+    _detector_table(table)
+    chosen = choose(table)
+    print(f"The rule picks threshold {chosen.threshold} and watch {chosen.watch}: the lowest threshold whose headline "
+          "flag rate is 10% or less, or else the lowest flag rate.")  # fmt: skip
+    return 0
+
+
+def _detector_table(table: list[DetectorScores]) -> None:
+    sizes = sorted({k for row in table for k in row.recall})
+    print(f"{'threshold':>9} {'watch':>5}  {'wait flagged, untouched':<26}{'any signal unusual':<26}"
+          + "".join(f"{f'recall at {k:g}x':<26}" for k in sizes))  # fmt: skip
+    for row in table:
+        cells = [row.flag_rate, row.any_rate, *(row.recall.get(k) for k in sizes)]
+        print(f"{row.threshold:>9} {row.watch:>5}  " + "".join(f"{str(cell):<26}" for cell in cells))
