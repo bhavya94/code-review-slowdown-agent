@@ -4,18 +4,8 @@ import ast
 from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parents[1] / "src" / "review_health"
-LAYERS = {
-    "config": 0,
-    "logs": 0,
-    "store": 1,
-    "github": 2,
-    "signals": 3,
-    "finding": 4,
-    "sync": 5,
-    "recount": 5,
-    "api": 6,
-    "cli": 7,
-}
+ORDER = [["config", "logs"], ["store"], ["github"], ["signals"], ["finding"], ["sync", "recount"], ["api"], ["cli"]]
+LAYERS = {area: rank for rank, areas in enumerate(ORDER) for area in areas}
 
 
 def area_of(path: Path) -> str:
