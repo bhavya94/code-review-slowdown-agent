@@ -3,7 +3,9 @@
 
 seed = 1
 period_days = 14
-last_end = "2026-12-07"  # the last period ends on this day, and each earlier one period_days before
+# The last period ends on this day, and each earlier one period_days before. It ends 16 days before the sync, so a
+# tripled wait still ends before the sync: otherwise the slow pull requests count as still waiting, and the median falls.
+last_end = "2026-11-23"
 min_quiet = 5  # a repository with fewer quiet periods uses the periods where the plant's own signals are usual
 # The held-out repositories stay closed until every tuned value is frozen in a commit. Then this turns true, and
 # nothing tuned may change again: not a threshold, a cause rule, a plant setting or the prompt.
