@@ -16,6 +16,9 @@ make serve   # serve the API on http://127.0.0.1:8000
 curl http://127.0.0.1:8000/healthz
 ```
 
+`review-health sync astral-sh/uv` copies a repository's pull requests, reviews and issues into the SQLite file
+`data/review_health.db`. The file is a copy of GitHub data: to reset it, delete it, and the next sync rebuilds it.
+
 The GitHub token comes from the `GITHUB_TOKEN` environment variable only. Rules that are not secret, such as extra
 bot logins and the file path patterns, live in `config/review_health.toml`.
 

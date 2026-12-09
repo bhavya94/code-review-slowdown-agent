@@ -21,11 +21,15 @@ def test_no_token_means_no_secret() -> None:
 
 def test_rules_come_from_the_toml_file(tmp_path: Path) -> None:
     config = tmp_path / "review_health.toml"
-    config.write_text('[bots]\nextra_logins = ["Release-Train"]\n[paths]\ntest = "^tests/"\ndocs = "^docs/"\n')
+    config.write_text(
+        '[bots]\nextra_logins = ["Release-Train"]\n[paths]\ntest = "^tests/"\ndocs = "^docs/"\n'
+        '[store]\ndatabase = "/srv/review-health/review_health.db"\n[sync]\nhistory_days = 120\n'
+    )
     settings = Settings.load({}, config)
     assert settings.bot_logins == {"release-train"}
     assert settings.test_path.search("tests/test_sync.py")
     assert not settings.test_path.search("crates/uv/tests/it/sync.rs")
+    assert (settings.database_path, settings.history_days) == (Path("/srv/review-health/review_health.db"), 120)
 
 
 def test_bundled_patterns_sort_real_paths() -> None:
