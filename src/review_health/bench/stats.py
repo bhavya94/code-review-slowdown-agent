@@ -27,11 +27,51 @@ class Share:
         return f"{self.value:.2f} ({self.hits}/{self.n}) [{self.low:.2f}, {self.high:.2f}]"
 
 
+@dataclass(frozen=True)
+class Product:
+    """Two shares multiplied, such as flagged times named right, with a 90% bootstrap interval."""
+
+    first: Share
+    second: Share
+    low: float | None
+    high: float | None
+
+    @property
+    def value(self) -> float | None:
+        if self.first.value is None or self.second.value is None:
+            return None
+        return self.first.value * self.second.value
+
+    def __str__(self) -> str:
+        counts = f"{self.first.hits}/{self.first.n} x {self.second.hits}/{self.second.n}"
+        if self.value is None:
+            return f"- ({counts})"
+        return f"{self.value:.2f} ({counts}) [{self.low:.2f}, {self.high:.2f}]"
+
+
 def share(outcomes: Sequence[bool], seed: int = SEED) -> Share:
     """The share of true outcomes. The interval holds the middle 90% of the shares of `DRAWS` resamples."""
-    n = len(outcomes)
-    if not n:
+    if not outcomes:
         return Share(0, 0, None, None)
     rng = Random(seed)
-    draws = sorted(sum(rng.choices(outcomes, k=n)) / n for _ in range(DRAWS))
-    return Share(sum(outcomes), n, draws[int(0.05 * DRAWS)], draws[int(0.95 * DRAWS) - 1])
+    low, high = _middle([_mean(rng.choices(outcomes, k=len(outcomes))) for _ in range(DRAWS)])
+    return Share(sum(outcomes), len(outcomes), low, high)
+
+
+def product(first: Sequence[bool], second: Sequence[bool], seed: int = SEED) -> Product:
+    """The two shares multiplied. Each draw resamples both lists apart, then multiplies their shares."""
+    if not first or not second:
+        return Product(share(first), share(second), None, None)
+    rng = Random(seed)
+    draws = [_mean(rng.choices(first, k=len(first))) * _mean(rng.choices(second, k=len(second))) for _ in range(DRAWS)]
+    return Product(share(first), share(second), *_middle(draws))
+
+
+def _mean(values: Sequence[float]) -> float:
+    return sum(values) / len(values)
+
+
+def _middle(draws: list[float]) -> tuple[float, float]:
+    """The bounds of the middle 90% of the draws."""
+    ordered = sorted(draws)
+    return ordered[int(0.05 * len(ordered))], ordered[int(0.95 * len(ordered)) - 1]
