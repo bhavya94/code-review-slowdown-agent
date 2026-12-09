@@ -39,3 +39,34 @@ async def nine_weeks_db(tmp_path: Path) -> Path:
     await store.upsert([SyncState(REPO, "done", synced_through=SYNCED_THROUGH, covered_from=covered, has_issues=True)])
     await store.close()
     return path
+
+
+FLAT_END = date(2026, 11, 16)
+FLAT_WEEKS = [Period(FLAT_END - timedelta(weeks=k), FLAT_END - timedelta(weeks=k - 1)) for k in range(12, 0, -1)]
+
+
+@pytest.fixture
+async def flat_weeks_db(tmp_path: Path) -> Path:
+    """A database file: 12 weeks to 2026-11-16 in which every week looks the same, so no signal is ever unusual.
+
+    Each week, 24 pull requests open 6 hours apart: 12 of 25 lines and 12 of 300, half of each touching tests.
+    ben-osei and cara-diaz take turns to review, after 4, 5 or 6 hours, and each merges a day after it opened.
+    """
+    prs: list[PullRequest] = []
+    reviews: list[Review] = []
+    for week in FLAT_WEEKS:
+        for i in range(24):
+            number = 5000 + len(prs)
+            opened = week.start_at + timedelta(hours=10 + 6 * i)
+            merged = opened + timedelta(days=1)
+            prs.append(PullRequest(REPO, number, "ana-lima", True, False, "MERGED", opened, opened, merged, merged,
+                                   merged, 25 if i < 12 else 300, 0, 2, False, i % 2 == 0))  # fmt: skip
+            reviews.append(Review(REPO, f"PRR_{number}", number, ("ben-osei", "cara-diaz")[i % 2], True, "APPROVED",
+                                  opened + timedelta(hours=4 + i % 3)))  # fmt: skip
+    path = tmp_path / "flat_weeks.db"
+    store = await Store.open(path)
+    await store.upsert(prs, reviews)
+    covered = FLAT_WEEKS[0].start_at
+    await store.upsert([SyncState(REPO, "done", synced_through=SYNCED_THROUGH, covered_from=covered, has_issues=True)])
+    await store.close()
+    return path

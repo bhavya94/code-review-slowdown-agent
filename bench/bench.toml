@@ -1,0 +1,24 @@
+# The bench: the snapshots it reads, the problems it plants, and the seed of every random draw.
+# `review-health bench cases` turns this file and the snapshots into the case lists in cases/.
+
+seed = 1
+period_days = 14
+last_end = "2026-12-07"  # the last period ends on this day, and each earlier one period_days before
+min_quiet = 5  # a repository with fewer quiet periods uses the periods where the plant's own signals are usual
+# The held-out repositories stay closed until every tuned value is frozen in a commit. Then this turns true, and
+# nothing tuned may change again: not a threshold, a cause rule, a plant setting or the prompt.
+frozen = false
+
+[repositories]
+tune = ["astral-sh/uv", "pydantic/pydantic", "pytest-dev/pytest"]
+"held-out" = ["scikit-learn/scikit-learn", "astral-sh/ruff", "django/django"]
+
+[plants]
+# Each plant, and the settings of each of its cases. src/review_health/bench/plants.py says what each one does.
+slowdown = [{ k = 1.5 }, { k = 2.0 }, { k = 3.0 }]
+reviewer_out = [{}]
+reviews_dropped = [{ share = 0.6 }]
+bots_took_over = [{ share = 0.7 }]
+group_slowed = [{ split = "size_band", k = 3.0 }, { split = "kind", k = 3.0 }]
+sample_shrunk = [{ keep = 6 }]
+none = [{}]
