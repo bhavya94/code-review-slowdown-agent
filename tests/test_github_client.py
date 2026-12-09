@@ -8,7 +8,7 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
-from review_health.github.client import GitHubClient, GitHubError, Page, RateLimited, RepoNotFound
+from review_health.github.client import GitHubClient, GitHubError, Page, RateLimited, RepoNotFound, TokenRejected
 from review_health.github.names import RepoName
 
 TOKEN = "fake-token-for-tests"
@@ -137,9 +137,16 @@ async def test_redirect_is_not_followed() -> None:
 
 @pytest.mark.parametrize(
     "failure",
-    [httpx.Response(401, json={"message": f"Bad credentials: Bearer {TOKEN}"}), httpx.ReadTimeout(f"Bearer {TOKEN}")],
+    [httpx.Response(500, json={"message": f"Server error for Bearer {TOKEN}"}), httpx.ReadTimeout(f"Bearer {TOKEN}")],
 )
 async def test_failure_is_a_github_error_that_never_echoes_the_token(failure: httpx.Response | Exception) -> None:
     with pytest.raises(GitHubError) as caught:
         await drain(FakeGitHub(failure).client().issue_pages(UV))
+    assert TOKEN not in str(caught.value)
+
+
+async def test_a_rejected_token_has_its_own_error_that_never_echoes_it() -> None:
+    rejected = httpx.Response(401, json={"message": f"Bad credentials: Bearer {TOKEN}"})
+    with pytest.raises(TokenRejected) as caught:
+        await drain(FakeGitHub(rejected).client().issue_pages(UV))
     assert TOKEN not in str(caught.value)

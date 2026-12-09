@@ -33,6 +33,11 @@ class RepoNotFound(GitHubError):
         self.repo = repo
 
 
+class TokenRejected(GitHubError):
+    def __init__(self) -> None:
+        super().__init__("GitHub rejected the token. Set GITHUB_TOKEN to a token that can read public repositories.")
+
+
 @dataclass(frozen=True)
 class Page:
     """One page of pull requests or issues, as GitHub's JSON nodes."""
@@ -105,6 +110,8 @@ class GitHubClient:
         limited = response.headers.get("x-ratelimit-remaining") == "0" or "retry-after" in response.headers
         if "RATE_LIMITED" in error_types or (response.status_code in (403, 429) and limited):
             raise RateLimited(_retry_at(response.headers))
+        if response.status_code == 401:
+            raise TokenRejected()
         if response.status_code != 200:
             raise GitHubError(f"GitHub replied with HTTP {response.status_code}.")
         data = body.get("data") or {}
