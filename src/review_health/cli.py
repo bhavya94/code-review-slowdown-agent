@@ -4,15 +4,20 @@ import argparse
 import asyncio
 import time
 from collections.abc import Sequence
+from datetime import date
 
 import uvicorn
 
 from review_health import logs
 from review_health.api.app import create_app
 from review_health.config import Settings
+from review_health.finding.service import FindingService, NotCovered
 from review_health.github.client import GitHubClient
 from review_health.github.names import InvalidRepoName, RepoName
 from review_health.github.parse import PageParser
+from review_health.recount.rest import RECOUNTED, RestCounter, compare
+from review_health.signals.definitions import SIGNALS
+from review_health.signals.periods import Period
 from review_health.store.store import Store
 from review_health.sync.job import SyncJob
 
@@ -25,6 +30,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     serve.add_argument("--port", type=int, default=8000)
     sync = commands.add_parser("sync", help="copy one repository from GitHub into the store, as the API does")
     sync.add_argument("repo", help="owner/name, such as astral-sh/uv")
+    recount = commands.add_parser("recount", help="count six signals again through GitHub's REST API, and compare")
+    recount.add_argument("repo", help="owner/name, such as astral-sh/uv")
+    recount.add_argument("start", metavar="from", type=date.fromisoformat, help="first day, such as 2026-11-10")
+    recount.add_argument(
+        "end", metavar="to", type=date.fromisoformat, help="the day after the last, such as 2026-11-24"
+    )
     args = parser.parse_args(argv)
 
     settings = Settings.load()
@@ -34,15 +45,23 @@ def main(argv: Sequence[str] | None = None) -> None:
         uvicorn.run(create_app(settings), host=args.host, port=args.port, log_config=None)
     elif args.command == "sync":
         raise SystemExit(asyncio.run(_sync(settings, args.repo)))
+    elif args.command == "recount":
+        raise SystemExit(asyncio.run(_recount(settings, args.repo, args.start, args.end)))
+
+
+def _repo(full_name: str) -> RepoName | None:
+    owner, _, name = full_name.partition("/")
+    try:
+        return RepoName(owner, name)
+    except InvalidRepoName as error:
+        print(f"{full_name!r} is not a repository name. {error}")
+        return None
 
 
 async def _sync(settings: Settings, full_name: str) -> int:
     """Run one sync in this process. The exit code is 0 when it is done."""
-    owner, _, name = full_name.partition("/")
-    try:
-        repo = RepoName(owner, name)
-    except InvalidRepoName as error:
-        print(f"{full_name!r} is not a repository name. {error}")
+    repo = _repo(full_name)
+    if repo is None:
         return 2
     if settings.github_token is None:
         print("Set GITHUB_TOKEN first: the sync reads GitHub with it.")
@@ -60,3 +79,44 @@ async def _sync(settings: Settings, full_name: str) -> int:
     print(f"saved {job.saved} with {client.calls} GitHub calls and {client.points} rate points")
     print(f"covered from {state.covered_from} to {state.synced_through}; issues on GitHub: {state.has_issues}")
     return 0 if state.status == "done" else 1
+
+
+async def _recount(settings: Settings, full_name: str, start: date, end: date) -> int:
+    """Count six signals again through the REST API and print one table. The exit code is 0 on a full match."""
+    repo = _repo(full_name)
+    if repo is None:
+        return 2
+    if settings.github_token is None:
+        print("Set GITHUB_TOKEN first: the recount reads GitHub with it.")
+        return 2
+    try:
+        period = Period(start, end)
+    except ValueError as error:
+        print(error)
+        return 2
+    store = await Store.open(settings.database_path)
+    counter = RestCounter(settings.github_token, settings.bot_logins)
+    try:
+        records, synced_through = await FindingService(store, settings.detector).records(str(repo), period, period)
+        service = {name: SIGNALS[name](period, records) for name in RECOUNTED}
+        recount, changed = await counter.count(repo, period, synced_through, records.has_issues)
+    except NotCovered as gap:
+        print(gap)
+        return 2
+    finally:
+        await counter.aclose()
+        await store.close()
+    rows = compare(service, recount, changed)
+    print(f"{repo} {period}: the service against a REST recount, ignoring events after {synced_through}")
+    print(f"{'signal':<32}{'service':>10}{'recount':>10}  result")
+    for row in rows:
+        result = "match" if row.match else "MISMATCH"
+        print(f"{row.signal:<32}{_shown(row.service):>10}{_shown(row.recount):>10}  {result}")
+        if row.differs:
+            print(f"{'':<32}differs: {', '.join(row.differs)}   (* changed after the sync)")
+    print(f"{counter.calls} REST calls")
+    return 0 if all(row.match for row in rows) else 1
+
+
+def _shown(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:.0f}" if float(value).is_integer() else f"{value:.2f}"
