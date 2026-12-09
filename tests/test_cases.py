@@ -92,3 +92,10 @@ def test_the_cli_will_not_build_held_out_cases_before_the_freeze(capsys: pytest.
     with pytest.raises(SystemExit) as exit_code:
         main(["bench", "cases", "--set", "held-out"])
     assert exit_code.value.code == 2 and "stay closed" in capsys.readouterr().out
+
+
+async def test_fitness_counts_the_periods_with_enough_waits(history: History) -> None:
+    # Each of the four bench periods holds 24 waits, past the 10 that a period needs.
+    assert await cases.fitness(history, CONFIG, REPO) == (4, 4)
+    shrunk = replace(CONFIG, last_end=date(2026, 11, 9), period_days=7)
+    assert await cases.fitness(history, shrunk, REPO) == (3, 3)  # one period fewer: the last week is left out

@@ -54,6 +54,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     load.add_argument("file", type=Path, help="a snapshot file")
     bench = commands.add_parser("bench", help="plant known problems in real history, and score what the service finds")
     benches = bench.add_subparsers(dest="action", required=True)
+    benches.add_parser("fitness", help="count, for every bench repository, the periods with enough waits to judge")
     build = benches.add_parser("cases", help="build a set's case list from bench/bench.toml and the snapshots")
     build.add_argument("--set", dest="name", choices=SETS, default="tune", help="the repositories to build from")
     args = parser.parse_args(argv)
@@ -71,6 +72,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit(asyncio.run(_sync(settings, args.repo)))
     elif args.command == "recount":
         raise SystemExit(asyncio.run(_recount(settings, args.repo, args.start, args.end)))
+    elif args.command == "bench" and args.action == "fitness":
+        raise SystemExit(asyncio.run(_fitness(settings)))
     elif args.command == "bench":
         raise SystemExit(asyncio.run(_cases(settings, args.name)))
     elif args.command == "snapshot":
@@ -196,4 +199,19 @@ async def _cases(settings: Settings, name: str) -> int:
         print(f"  {repo}: " + ", ".join(f"{plant} {count}" for plant, count in counts.items()))
     for note in notes:
         print(f"  note: {note}")
+    return 0
+
+
+async def _fitness(settings: Settings) -> int:
+    """Whether each repository in bench.toml fits: 8 or more bench periods with 10 or more first-review waits."""
+    config = BenchConfig.load()
+    for name, repos in config.repositories.items():
+        history = await History.open([config.snapshot(repo) for repo in repos], settings.detector)
+        try:
+            for repo in repos:
+                enough, periods = await cases.fitness(history, config, repo)
+                verdict = "fits" if enough >= cases.FIT_PERIODS else "does not fit"
+                print(f"{name:<9}{repo:<28}{enough:>3} of {periods} periods have 10 or more waits: {verdict}")
+        finally:
+            await history.close()
     return 0
