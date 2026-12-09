@@ -195,3 +195,37 @@ th { color: var(--ink-2); font-weight: 600; }
 .dots .pull:focus-visible .hit { stroke: var(--focus); stroke-width: 2; }
 .dots .pull:hover .dot:not(.waiting), .dots .pull:focus .dot:not(.waiting) { fill: var(--ink); }
 .scroll { overflow-x: auto; }
+
+/* Part 3, the investigation */
+.investigate { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.25rem; margin-bottom: 0.5rem; }
+.picker { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; max-width: 100%; }
+.picker select { max-width: 100%; }
+.author { padding: 0.6rem 0.8rem; background: var(--surface); border: 1px solid var(--hairline); border-radius: 6px; }
+.cause { font-weight: 600; margin-bottom: 0.25rem; }
+.number {
+  min-height: 0;
+  padding: 0 0.25em;
+  border: 0;
+  border-bottom: 2px solid var(--accent);
+  border-radius: 3px 3px 0 0;
+  background: var(--accent-wash);
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.number:hover, .number.active { background: var(--accent); color: var(--plane); }
+.steps { min-width: 38rem; }
+.evidence code, .steps code { font-size: 0.8em; color: var(--ink-2); background: none; padding: 0; }
+.evidence tr { scroll-margin: 6rem; }
+.evidence tr.lit { background: var(--accent-wash); box-shadow: inset 4px 0 0 var(--accent); }
+.evidence tr.lit td:first-child { padding-left: 0.6rem; }
+.record th { font-weight: 400; padding-right: 1.5rem; }
+@media (max-width: 40rem) { /* on a phone, each evidence row stacks */
+  .evidence thead { display: none; }
+  .evidence tr { display: block; padding: 0.5rem 0; border-bottom: 1px solid var(--hairline); }
+  .evidence td { display: block; padding: 0.1rem 0; border: 0; }
+  .evidence td[data-label]:empty { display: none; }
+  .evidence td[data-label]::before { content: attr(data-label) ": "; color: var(--ink-2); }
+  .evidence tr.lit { padding-left: 0.6rem; }
+  .evidence tr.lit td:first-child { padding-left: 0; }
+}

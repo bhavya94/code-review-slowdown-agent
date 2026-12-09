@@ -11,7 +11,7 @@ function fill(node, attrs, children) {
       node.setAttribute(name, value === true ? "" : String(value));
     }
   }
-  for (const child of children.flat()) {
+  for (const child of children.flat(Infinity)) {
     if (child !== null && child !== undefined && child !== false) node.append(child); // a string becomes a text node
   }
   return node;
@@ -29,5 +29,6 @@ export function svg(tag, attrs = {}, ...children) {
 
 /** Show `children` in `node`, in place of what it held. */
 export function show(node, ...children) {
-  node.replaceChildren(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
+  const kept = children.flat(Infinity).filter((child) => child !== null && child !== undefined && child !== false);
+  node.replaceChildren(...kept);
 }
