@@ -1,5 +1,5 @@
 [project]
-name = "review-health-insights"
+name = "code-review-slowdown-agent"
 version = "0.1.0"
 description = "Reads a public GitHub repository's review activity and marks unusual periods."
 readme = "README.md"
