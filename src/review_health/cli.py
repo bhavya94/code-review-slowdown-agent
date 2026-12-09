@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import time
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date
@@ -12,6 +13,9 @@ import uvicorn
 
 from review_health import logs
 from review_health.api.app import create_app
+from review_health.bench import cases
+from review_health.bench.config import SETS, BenchConfig, HeldOutClosed
+from review_health.bench.history import History
 from review_health.bench.snapshot import Snapshot
 from review_health.config import Settings
 from review_health.finding.service import FindingService, NotCovered
@@ -48,6 +52,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     export.add_argument("file", type=Path, help="the snapshot file to write, such as uv.jsonl.gz")
     load = snapshots.add_parser("load", help="put a snapshot into the store, with its sync state")
     load.add_argument("file", type=Path, help="a snapshot file")
+    bench = commands.add_parser("bench", help="plant known problems in real history, and score what the service finds")
+    benches = bench.add_subparsers(dest="action", required=True)
+    build = benches.add_parser("cases", help="build a set's case list from bench/bench.toml and the snapshots")
+    build.add_argument("--set", dest="name", choices=SETS, default="tune", help="the repositories to build from")
     args = parser.parse_args(argv)
 
     settings = Settings.load()
@@ -63,6 +71,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit(asyncio.run(_sync(settings, args.repo)))
     elif args.command == "recount":
         raise SystemExit(asyncio.run(_recount(settings, args.repo, args.start, args.end)))
+    elif args.command == "bench":
+        raise SystemExit(asyncio.run(_cases(settings, args.name)))
     elif args.command == "snapshot":
         raise SystemExit(asyncio.run(_snapshot(settings, args.action, args.repo if args.action == "export" else None,
                                                args.file)))  # fmt: skip
@@ -162,4 +172,28 @@ async def _snapshot(settings: Settings, action: str, full_name: str | None, file
     print(f"{state.repo}: {done} {len(snapshot.pull_requests)} pull requests, {len(snapshot.reviews)} reviews and "
           f"{len(snapshot.issues)} issues; {file.stat().st_size} bytes")  # fmt: skip
     print(f"covered from {state.covered_from} to {state.synced_through}; issues on GitHub: {state.has_issues}")
+    return 0
+
+
+async def _cases(settings: Settings, name: str) -> int:
+    """Build and write one set's case list. The thresholds in the TOML file decide which periods are quiet."""
+    config = BenchConfig.load()
+    try:
+        repos = config.repos(name)
+    except HeldOutClosed as closed:
+        print(closed)
+        return 2
+    history = await History.open([config.snapshot(repo) for repo in repos], settings.detector)
+    try:
+        built, notes = await cases.build(history, config, repos)
+    finally:
+        await history.close()
+    cases.write(config.cases_file(name), built)
+    print(f"{len(built)} cases in {config.cases_file(name).relative_to(config.root.parent)}, under threshold "
+          f"{settings.detector.threshold} and watch {settings.detector.watch}")  # fmt: skip
+    for repo in repos:
+        counts = Counter(case.plant for case in built if case.repo == repo)
+        print(f"  {repo}: " + ", ".join(f"{plant} {count}" for plant, count in counts.items()))
+    for note in notes:
+        print(f"  note: {note}")
     return 0
