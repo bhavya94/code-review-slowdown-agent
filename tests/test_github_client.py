@@ -32,8 +32,8 @@ class FakeGitHub:
             raise reply
         return reply
 
-    def client(self) -> GitHubClient:
-        return GitHubClient(SecretStr(TOKEN), transport=httpx.MockTransport(self.handle))
+    def client(self, retry_waits: tuple[float, ...] = ()) -> GitHubClient:
+        return GitHubClient(SecretStr(TOKEN), transport=httpx.MockTransport(self.handle), retry_waits=retry_waits)
 
     def variables(self, index: int) -> dict[str, Any]:
         return dict(json.loads(self.requests[index].content)["variables"])
@@ -150,3 +150,25 @@ async def test_a_rejected_token_has_its_own_error_that_never_echoes_it() -> None
     with pytest.raises(TokenRejected) as caught:
         await drain(FakeGitHub(rejected).client().issue_pages(UV))
     assert TOKEN not in str(caught.value)
+
+
+@pytest.mark.parametrize("fault", [httpx.ConnectError("Connection reset by peer"), httpx.Response(503)])
+async def test_one_short_fault_is_tried_again(fault: httpx.Response | Exception) -> None:
+    github = FakeGitHub(fault, reply({"hasIssuesEnabled": True, "issues": connection([{"number": 23629}])}))
+    [page] = await drain(github.client(retry_waits=(0, 0)).issue_pages(UV))
+    assert [node["number"] for node in page.nodes] == [23629]
+    assert len(github.requests) == 2
+
+
+async def test_three_short_faults_give_up() -> None:
+    github = FakeGitHub(httpx.Response(502), httpx.Response(504), httpx.Response(502))
+    with pytest.raises(GitHubError):
+        await drain(github.client(retry_waits=(0, 0)).issue_pages(UV))
+    assert len(github.requests) == 3
+
+
+async def test_a_rate_limit_is_not_tried_again() -> None:
+    github = FakeGitHub(httpx.Response(429, headers={"retry-after": "60"}))
+    with pytest.raises(RateLimited):
+        await drain(github.client(retry_waits=(0, 0)).issue_pages(UV))
+    assert len(github.requests) == 1

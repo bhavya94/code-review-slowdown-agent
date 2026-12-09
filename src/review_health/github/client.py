@@ -1,5 +1,6 @@
 """The GitHub client: one fixed host, one POST per page, no redirects, a timeout on every call, typed errors."""
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -15,6 +16,8 @@ from review_health.github.names import RepoName
 
 log = logging.getLogger(__name__)
 TIMEOUT = httpx.Timeout(30.0)
+RETRY_WAITS = (1.0, 3.0)  # seconds before the second and the third try
+RETRY_STATUSES = {502, 503, 504}
 
 
 class GitHubError(Exception):
@@ -49,8 +52,17 @@ class Page:
 
 
 class GitHubClient:
-    def __init__(self, token: SecretStr, transport: httpx.AsyncBaseTransport | None = None) -> None:
-        """`transport` is for tests, which pass an `httpx.MockTransport`."""
+    def __init__(
+        self,
+        token: SecretStr,
+        transport: httpx.AsyncBaseTransport | None = None,
+        retry_waits: tuple[float, ...] = RETRY_WAITS,
+    ) -> None:
+        """`transport` is for tests, which pass an `httpx.MockTransport`.
+
+        `retry_waits` holds one wait for each extra try after a short fault. Tests pass no waits, or zeros.
+        """
+        self._retry_waits = retry_waits
         self._http = httpx.AsyncClient(
             base_url=GITHUB_API,
             headers={"Authorization": f"Bearer {token.get_secret_value()}"},
@@ -95,13 +107,30 @@ class GitHubClient:
             reviews["nodes"].extend(pull_request["reviews"]["nodes"])
             reviews["pageInfo"] = pull_request["reviews"]["pageInfo"]
 
+    async def _post(self, payload: dict[str, Any]) -> httpx.Response:
+        """POST once, and again after each retry wait while GitHub has a short fault: a network error, 502, 503 or
+        504. A rate limit is not a short fault, so it is not retried."""
+        tries = 0
+        while True:
+            try:
+                response = await self._http.post("/graphql", json=payload)
+                if response.status_code not in RETRY_STATUSES or tries == len(self._retry_waits):
+                    return response
+                fault = f"HTTP {response.status_code}"
+            except httpx.TransportError as error:
+                if tries == len(self._retry_waits):
+                    raise GitHubError(f"The call to GitHub failed: {type(error).__name__}.") from error
+                fault = type(error).__name__
+            except httpx.HTTPError as error:
+                raise GitHubError(f"The call to GitHub failed: {type(error).__name__}.") from error
+            log.warning("GitHub call failed with %s; trying again in %s s", fault, self._retry_waits[tries])
+            await asyncio.sleep(self._retry_waits[tries])
+            tries += 1
+
     async def _repository(self, query: str, repo: RepoName, **variables: object) -> dict[str, Any]:
         """POST one query and return `data.repository`, or raise a typed error."""
         payload = {"query": query, "variables": {"owner": repo.owner, "name": repo.name, **variables}}
-        try:
-            response = await self._http.post("/graphql", json=payload)
-        except httpx.HTTPError as error:
-            raise GitHubError(f"The call to GitHub failed: {type(error).__name__}.") from error
+        response = await self._post(payload)
         try:
             body = response.json()
         except ValueError:
