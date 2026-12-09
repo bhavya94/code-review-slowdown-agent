@@ -94,3 +94,9 @@ async def test_a_failed_sync_keeps_its_error_and_its_last_synced_through(store: 
     assert (state.status, state.error_code, state.retry_at) == ("failed", "rate_limited", RESET)
     assert (state.synced_through, state.covered_from) == (NOW, CUTOFF)
     assert await store.read_sync_state("astral-sh/uv") == state
+
+
+async def test_the_state_in_memory_equals_the_stored_state(store: Store) -> None:
+    _, state = await sync(store, FakeGitHub(), NOW.replace(microsecond=481325))  # the store keeps seconds
+    assert state.started_at == NOW
+    assert await store.read_sync_state("astral-sh/uv") == state

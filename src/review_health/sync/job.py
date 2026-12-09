@@ -43,8 +43,11 @@ class SyncJob:
         self._client = client
         self._parser = parser
         self._history = timedelta(days=history_days)
-        self._now = now
+        self._clock = now
         self.saved = {"pull_requests": 0, "reviews": 0, "issues": 0}
+
+    def _now(self) -> datetime:
+        return self._clock().replace(microsecond=0)  # the store keeps seconds, so the state in memory does too
 
     async def begin(self) -> SyncState:
         """Write the running state and set the cutoff. `finish` does the rest."""
