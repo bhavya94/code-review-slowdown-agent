@@ -20,6 +20,7 @@ OPEN_IN_RANGE = "repo = ? AND created_at < ? AND (closed_at IS NULL OR closed_at
 class Store:
     def __init__(self, db: aiosqlite.Connection) -> None:
         self._db = db
+        self._write_lock = asyncio.Lock()  # one connection: two writers must not share one transaction
 
     @classmethod
     async def open(cls, path: Path) -> Self:
@@ -43,8 +44,21 @@ class Store:
         """Create each table and index that does not exist yet. Running it twice changes nothing."""
         await self._db.executescript(SCHEMA)
 
-    async def upsert(self, records: Sequence[Row], batch_size: int = 500) -> None:
-        """Insert records of one type, or update them in place. Each batch is one transaction."""
+    async def upsert(self, *groups: Sequence[Row], batch_size: int = 500) -> None:
+        """Insert records, or update them in place. Each group holds records of one type.
+
+        The whole call is one transaction, so a page's pull requests and reviews are saved together or not at all.
+        """
+        async with self._write_lock:
+            try:
+                for records in groups:
+                    await self._write(records, batch_size)
+            except BaseException:
+                await self._db.rollback()
+                raise
+            await self._db.commit()
+
+    async def _write(self, records: Sequence[Row], batch_size: int) -> None:
         if not records:
             return
         kind = type(records[0])
@@ -57,7 +71,6 @@ class Store:
         for start in range(0, len(records), batch_size):
             batch = records[start : start + batch_size]
             await self._db.executemany(sql, [tuple(record.to_row().values()) for record in batch])
-            await self._db.commit()
 
     async def read_pull_requests(self, repo: str, start: datetime, end: datetime) -> list[PullRequest]:
         """Pull requests that were open at some time in [start, end)."""

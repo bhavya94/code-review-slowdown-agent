@@ -52,8 +52,7 @@ CREATE TABLE IF NOT EXISTS sync_state (
     covered_from        TEXT,
     has_issues          INTEGER CHECK (has_issues IN (0, 1)),
     error_code          TEXT,
-    pull_request_cursor TEXT,
-    issue_cursor        TEXT
+    retry_at            TEXT
 ) STRICT;
 
 CREATE INDEX IF NOT EXISTS pull_requests_created ON pull_requests (repo, created_at);

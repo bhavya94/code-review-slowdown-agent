@@ -98,7 +98,7 @@ class Issue(Row):
 
 @dataclass(frozen=True)
 class SyncState(Row):
-    """How far a repository's sync has got. The two cursors mark the last saved page of each list."""
+    """How far a repository's sync has got. `retry_at` is set when GitHub's rate limit stopped the last sync."""
 
     table: ClassVar[str] = "sync_state"
     key: ClassVar[tuple[str, ...]] = ("repo",)
@@ -111,5 +111,4 @@ class SyncState(Row):
     covered_from: datetime | None = None
     has_issues: bool | None = None
     error_code: str | None = None
-    pull_request_cursor: str | None = None
-    issue_cursor: str | None = None
+    retry_at: datetime | None = None

@@ -98,6 +98,21 @@ async def test_a_review_needs_its_pull_request(store: Store) -> None:
         await store.upsert([REVIEW])
 
 
+async def test_a_page_is_saved_whole_or_not_at_all(store: Store) -> None:
+    orphan = replace(REVIEW, review_id="PRR_kwDOGHp6cc6tTx2Z", pr_number=9133)  # 9133 is not on the page
+    with pytest.raises(sqlite3.IntegrityError):
+        await store.upsert([MERGED], [REVIEW, orphan])
+    assert await store.read_pull_requests(REPO, nov(10), nov(24)) == []
+    await store.upsert([MERGED], [REVIEW])
+    assert await store.read_reviews(REPO, nov(10), nov(24)) == [REVIEW]
+
+
+async def test_a_rate_limited_state_keeps_its_retry_time(store: Store) -> None:
+    failed = SyncState(REPO, "failed", started_at=nov(24, 6), error_code="rate_limited", retry_at=nov(24, 7))
+    await store.upsert([failed])
+    assert await store.read_sync_state(REPO) == failed
+
+
 async def test_sync_state_round_trip(store: Store) -> None:
     assert await store.read_sync_state(REPO) is None
     running = SyncState(REPO, "running", started_at=nov(24, 6))
@@ -105,7 +120,7 @@ async def test_sync_state_round_trip(store: Store) -> None:
     assert await store.read_sync_state(REPO) == running
 
     done = replace(running, status="done", finished_at=nov(24, 7), synced_through=nov(24, 6), covered_from=nov(1),
-                   has_issues=True, pull_request_cursor="Y3Vyc29yOnYyOpK0MjAyNi0xMS0wMVQw")  # fmt: skip
+                   has_issues=True)  # fmt: skip
     await store.upsert([done])
     assert await store.read_sync_state(REPO) == done
 
