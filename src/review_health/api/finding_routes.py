@@ -1,4 +1,7 @@
-"""The two read routes: the finding for a period, and the period's pull requests."""
+"""The two read routes: the finding for a period, and the period's pull requests.
+
+Each fact in a reply carries `shown`: the strings that the renderer writes for it, so a page formats no number.
+"""
 
 from dataclasses import asdict
 from datetime import date
@@ -6,9 +9,11 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request
 
+from review_health.agent.render import shown, shown_strings
+from review_health.agent.tools import judged_signal
 from review_health.api.errors import ApiError
 from review_health.api.sync_routes import repo_name
-from review_health.finding.service import NotCovered
+from review_health.finding.service import Finding, NotCovered, PullRequestRow
 from review_health.signals.periods import Period
 from review_health.store.records import to_text
 
@@ -34,9 +39,15 @@ async def review_health(owner: str, repo: str, start: From, end: To, request: Re
     """The 13 signals for the period, each judged against its 8 baseline periods."""
     name, period = repo_name(owner, repo), period_of(start, end)
     try:
-        return asdict(await request.app.state.findings.finding(str(name), period))
+        finding: Finding = await request.app.state.findings.finding(str(name), period)
     except NotCovered as gap:
         raise not_covered(gap) from gap
+    body = asdict(finding)
+    for entry, signal in zip(body["signals"], finding.signals, strict=True):
+        entry["shown"] = shown_strings(judged_signal(signal))  # fact and n, and center and score when it has them
+        for past, fact in zip(entry["baseline"], signal.baseline, strict=True):
+            past["shown"] = shown_strings(fact)
+    return body
 
 
 @router.get("/v1/repos/{owner}/{repo}/pull-requests")
@@ -44,6 +55,15 @@ async def pull_requests(owner: str, repo: str, start: From, end: To, request: Re
     """One row per eligible pull request that opened for review in the period."""
     name, period = repo_name(owner, repo), period_of(start, end)
     try:
-        return [asdict(row) for row in await request.app.state.findings.pull_requests(str(name), period)]
+        rows: list[PullRequestRow] = await request.app.state.findings.pull_requests(str(name), period)
     except NotCovered as gap:
         raise not_covered(gap) from gap
+    return [asdict(row) | {"shown": _shown_row(row)} for row in rows]
+
+
+def _shown_row(row: PullRequestRow) -> dict[str, str]:
+    """The size, and the wait for a first review when the row has one."""
+    strings = {"size": shown(row.size, "lines")}
+    if row.first_review_wait_hours is not None:
+        strings["first_review_wait_hours"] = shown(row.first_review_wait_hours, "hours")
+    return strings

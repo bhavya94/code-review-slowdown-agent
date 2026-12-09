@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+from review_health.agent.render import shown_in_evidence
 from review_health.api.errors import ApiError
 from review_health.api.finding_routes import From, To, not_covered, period_of
 from review_health.api.sync_routes import repo_name
@@ -54,7 +55,10 @@ async def read_investigation(investigation_id: str, request: Request) -> dict[st
 async def _body(request: Request, run: Investigation) -> dict[str, Any]:
     steps: list[StepRecord] = await request.app.state.store.read_steps(run.id)
     body = {name: to_text(value) if isinstance(value, datetime) else value for name, value in vars(run).items()}
-    body["report"] = json.loads(run.report) if run.report else None
+    report = json.loads(run.report) if run.report else None
+    for item in report["evidence"] if report else []:
+        item["shown"] = shown_in_evidence(item)  # the renderer's own strings, so a page formats no number
+    body["report"] = report
     body["steps"] = [_step(step) for step in steps]
     return body
 
