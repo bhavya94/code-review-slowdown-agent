@@ -1,4 +1,4 @@
-# review-health-insights
+# code-review-slowdown-agent
 
 A small Python service. It reads a public GitHub repository's pull requests, reviews and issues, stores them in
 SQLite, and computes review health signals for a period. It compares each signal with earlier periods and marks it
