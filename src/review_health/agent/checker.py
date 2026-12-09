@@ -14,6 +14,8 @@ from review_health.finding.facts import Fact, JudgedFact
 PLACEHOLDER = re.compile(r"\{\{(fact|center|score|n):([^{}\s]+)\}\}")
 """`{{fact:ID}}` is the fact's value, and `{{n:ID}}` its sample size. `{{center:ID}}` and `{{score:ID}}` are a judged
 fact's baseline center and its score."""
+UNIT_AFTER = re.compile(r"\}\}\s*(hours?|h|lines?|percent|%)(?![A-Za-z])", re.IGNORECASE)
+"""A unit right after a placeholder: code writes the unit already, so "20.75 hours hours" would reach the reader."""
 SENTENCE_END = re.compile(r"[.!?]+(?:\s+|$)")
 SENTENCES = {"summary": (1, 5), "reason": (1, 3), "meaning": (1, 3)}
 MOST_ACTIONS = 3
@@ -47,6 +49,8 @@ def check(report: Report, facts: Mapping[str, Fact]) -> list[str]:
     for where, text in text_fields(report):
         if re.search(r"\d", PLACEHOLDER.sub("", text)):
             errors.append(f"{where} has a digit outside a placeholder. Write each number as {{{{fact:ID}}}}.")
+        for unit in UNIT_AFTER.findall(text):
+            errors.append(f"{where} writes {unit!r} right after a placeholder. Code writes the unit: leave it out.")
         for kind, fact_id in PLACEHOLDER.findall(text):
             if fact_id not in facts:
                 errors.append(f"{where} cites {fact_id}, which no tool returned.")

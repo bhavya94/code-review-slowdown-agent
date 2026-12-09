@@ -59,6 +59,13 @@ def test_a_digit_outside_a_placeholder_is_caught() -> None:
     assert errors == ["meaning has a digit outside a placeholder. Write each number as {{fact:ID}}."]
 
 
+def test_a_unit_right_after_a_placeholder_is_caught() -> None:
+    summary = f"The wait rose to {{{{fact:{WAIT.id}}}}} hours. Bots wrote {{{{fact:{BOTS.id}}}}}% of the reviews."
+    errors = check(report(summary=summary, meaning=f"About {{{{fact:{OPENED.id}}}}} have opened."), LEDGER)
+    assert errors == ["summary writes 'hours' right after a placeholder. Code writes the unit: leave it out.",
+                      "summary writes '%' right after a placeholder. Code writes the unit: leave it out."]  # fmt: skip
+
+
 def test_a_supported_verdict_needs_a_fact_that_shows_its_cause() -> None:
     arrived = {"cause": "more_prs_arrived", "verdict": "supported", "reason": "More arrived.", "fact_ids": [OPENED.id]}
     errors = check(report(checks=[arrived], likely_cause="more_prs_arrived"), LEDGER)
