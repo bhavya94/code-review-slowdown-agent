@@ -9,7 +9,7 @@ read-only tools, and code checks every word and number of its report before the 
 ## Run it
 
 Needs [uv](https://docs.astral.sh/uv/), and nothing else. uv reads `.python-version` and fetches CPython 3.12 when the
-machine has none. The demo needs no token, no model key, and no network after the install.
+machine has none: 3.12.15, with uv 0.12.23. The demo needs no token, no model key, and no network after the install.
 
 ```sh
 git clone <the repository> && cd code-review-slowdown-agent
@@ -28,12 +28,23 @@ Open http://127.0.0.1:8000/?repo=astral-sh/uv&from=2026-11-10&to=2026-11-24
 The first file is a snapshot of `astral-sh/uv`: a year of pull requests, reviews and issues, with no login. The second
 is one stored investigation of the period 2026-11-10 to 2026-11-24. The link opens that period. There, the median wait
 for a first review is 20.75 hours, against a usual 1.76 hours. Bots wrote 84% of the reviews, against a usual 5%.
-Below the period is the stored report. A real model wrote it, and code checked it before the service saved it. It
+Below the pull requests is the stored report. A real model wrote it, and code checked it before the service saved it. It
 names bots reviewing instead as the likely cause. `tests/test_demo.py` loads the same two files and checks these facts
 through the API.
 
 The demo server has no model key, so the button saves a template report beside the stored one. The first line of
 each report says who wrote it: a model, or code from a template.
+
+How long it takes: in a fresh clone, from the start of `make demo` to the first 200 from `/healthz`. Measured on
+2026-12-09 on a MacBook Pro with an M1 chip and 8 GB of memory:
+
+| uv cache | Python 3.12 | Seconds |
+|---|---|---|
+| warm | installed | 5.7 |
+| empty, through `UV_CACHE_DIR` | installed | 6.8 |
+| empty, through `UV_CACHE_DIR` | none, through `UV_PYTHON_INSTALL_DIR`: uv fetched it | 9.0 |
+
+With an empty cache, uv downloads every package, and in the last case Python too. A slower network adds time there.
 
 The tests need no network and no token.
 
