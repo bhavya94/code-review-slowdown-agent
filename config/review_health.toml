@@ -38,6 +38,8 @@ lines = 10.0
 [agent]
 # The model that investigates a finding, and the dollar caps. A cap that is hit ends the run with a template report.
 model = "claude-opus-5-5"
+effort = "medium"  # adaptive thinking always runs on this model; effort sets how deep
+max_tokens = 16000
 max_tool_calls = 8  # before submit_report
 max_turns = 12
 max_seconds = 90
