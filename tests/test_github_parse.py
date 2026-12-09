@@ -82,6 +82,14 @@ def test_kind_flags() -> None:
     }
 
 
+def test_a_pull_request_with_no_file_list_sets_neither_flag() -> None:
+    # GitHub can answer a page with no file list for one pull request, and no error. A sync of astral-sh/ruff met one.
+    nodes, whole = page("pull_request_page.json", "pullRequests")
+    nodes = [node | {"files": None} if node["number"] == 23558 else node for node in nodes]
+    parsed = {pr.number: pr for pr in PARSER.pull_requests(UV, replace(whole, nodes=nodes))[0]}
+    assert (parsed[23558].docs_only, parsed[23558].touches_tests, parsed[23558].additions) == (False, False, 272)
+
+
 def test_submitted_reviews_only() -> None:
     _, reviews = PARSER.pull_requests(UV, page("pull_request_page.json", "pullRequests")[1])
     assert reviews == [

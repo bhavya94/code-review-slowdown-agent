@@ -73,8 +73,8 @@ class PageParser:
         ]
 
     def _pull_request(self, repo: str, node: dict[str, Any]) -> PullRequest:
-        # The paths set two flags here and go no further.
-        paths = [file["path"] for file in node["files"]["nodes"]]
+        # The paths set two flags here and go no further. GitHub can send no file list at all: then neither flag is set.
+        paths = [file["path"] for file in (node["files"] or {"nodes": []})["nodes"]]
         docs_only = 0 < len(paths) and node["changedFiles"] <= DOCS_ONLY_MAX_FILES
         return PullRequest(
             repo=repo,
