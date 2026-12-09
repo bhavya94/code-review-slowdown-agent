@@ -1,0 +1,19 @@
+{
+  "data": {
+    "rateLimit": {"cost": 1, "remaining": 4986, "resetAt": "2026-12-09T00:50:44Z"},
+    "repository": {
+      "hasIssuesEnabled": true,
+      "issues": {
+        "pageInfo": {"hasNextPage": true, "endCursor": "Y3Vyc29yOnYyOpK0MjAyNi0xMS0yMFQxMDo1MjoyMVrPAAAAAQ9xgCQ="},
+        "nodes": [
+          {"number": 23629, "createdAt": "2026-12-08T19:11:07Z", "updatedAt": "2026-12-08T19:18:12Z",
+           "closedAt": null, "stateReason": null, "author": {"__typename": "User", "login": "tkrasnoperov"}},
+          {"number": 2658, "createdAt": "2024-03-25T19:27:54Z", "updatedAt": "2026-12-08T18:42:29Z",
+           "closedAt": null, "stateReason": null, "author": {"__typename": "Bot", "login": "renovate"}},
+          {"number": 21397, "createdAt": "2026-09-01T14:33:15Z", "updatedAt": "2026-12-08T17:15:33Z",
+           "closedAt": "2026-12-08T17:15:33Z", "stateReason": "COMPLETED", "author": null}
+        ]
+      }
+    }
+  }
+}
