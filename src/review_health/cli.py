@@ -205,7 +205,10 @@ async def _cases(settings: Settings, name: str) -> int:
 async def _fitness(settings: Settings) -> int:
     """Whether each repository in bench.toml fits: 8 or more bench periods with 10 or more first-review waits."""
     config = BenchConfig.load()
-    for name, repos in config.repositories.items():
+    for name, listed in config.repositories.items():
+        repos = [repo for repo in listed if config.snapshot(repo).exists()]
+        for repo in sorted(set(listed) - set(repos)):
+            print(f"{name:<9}{repo:<28}no snapshot yet")
         history = await History.open([config.snapshot(repo) for repo in repos], settings.detector)
         try:
             for repo in repos:
