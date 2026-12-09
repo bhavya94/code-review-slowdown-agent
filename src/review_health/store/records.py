@@ -4,6 +4,7 @@ No record holds a title, a description, comment text or a file path.
 """
 
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, ClassVar, Self, get_type_hints
@@ -19,21 +20,28 @@ class Row:
 
     table: ClassVar[str]
     key: ClassVar[tuple[str, ...]]
+    decoders: ClassVar[dict[str, Callable[[Any], Any]]]
+    """How to read each stored field back: text to a datetime, 0 or 1 to a bool."""
+
+    def __init_subclass__(cls) -> None:
+        # Worked out once, when a record class is defined, not once per row.
+        super().__init_subclass__()
+        cls.decoders = {}
+        for name, hint in get_type_hints(cls).items():
+            if hint in (datetime, datetime | None):
+                cls.decoders[name] = datetime.fromisoformat
+            elif hint in (bool, bool | None):
+                cls.decoders[name] = bool
 
     def to_row(self) -> dict[str, Any]:
         return {name: to_text(value) if isinstance(value, datetime) else value for name, value in vars(self).items()}
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Self:
-        hints = get_type_hints(cls)
         values = {}
         for name in row.keys():  # a sqlite3.Row iterates over values, not names
-            value, hint = row[name], hints[name]
-            if value is not None and hint in (datetime, datetime | None):
-                value = datetime.fromisoformat(value)
-            elif value is not None and hint in (bool, bool | None):
-                value = bool(value)
-            values[name] = value
+            value, decode = row[name], cls.decoders.get(name)
+            values[name] = decode(value) if decode and value is not None else value
         return cls(**values)
 
 
