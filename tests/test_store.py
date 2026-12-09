@@ -84,6 +84,15 @@ async def test_upsert_writes_every_batch(store: Store) -> None:
     assert len(await store.read_reviews(REPO, nov(10), nov(24))) == 1201
 
 
+async def test_an_old_sqlite_gets_a_clear_error_before_any_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sqlite3, "sqlite_version_info", (3, 35, 4))
+    with pytest.raises(RuntimeError):
+        await Store.open(tmp_path / "data" / "review_health.db")
+    assert not (tmp_path / "data").exists()
+
+
 async def test_a_review_needs_its_pull_request(store: Store) -> None:
     with pytest.raises(sqlite3.IntegrityError):
         await store.upsert([REVIEW])

@@ -1,6 +1,7 @@
 """The SQLite store: plain SQL on one aiosqlite connection, WAL mode, foreign keys on."""
 
 import asyncio
+import sqlite3
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
@@ -11,6 +12,7 @@ import aiosqlite
 from review_health.store.records import Issue, PullRequest, Review, Row, SyncState, to_text
 
 SCHEMA = Path(__file__).with_name("schema.sql").read_text()
+OLDEST_SQLITE = (3, 37, 0)  # the first SQLite with STRICT tables
 # Open at some time in [start, end): created before the end, and not closed before the start.
 OPEN_IN_RANGE = "repo = ? AND created_at < ? AND (closed_at IS NULL OR closed_at >= ?) ORDER BY number"
 
@@ -21,7 +23,10 @@ class Store:
 
     @classmethod
     async def open(cls, path: Path) -> Self:
-        """Connect, set WAL mode and foreign keys, and create any missing table."""
+        """Check the SQLite version, connect, set WAL mode and foreign keys, and create any missing table."""
+        if sqlite3.sqlite_version_info < OLDEST_SQLITE:
+            found = ".".join(map(str, sqlite3.sqlite_version_info))
+            raise RuntimeError(f"The store needs SQLite 3.37 or newer for its STRICT tables. This Python has {found}.")
         await asyncio.to_thread(path.parent.mkdir, parents=True, exist_ok=True)
         db = await aiosqlite.connect(path)
         db.row_factory = aiosqlite.Row
