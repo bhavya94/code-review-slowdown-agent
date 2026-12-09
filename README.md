@@ -29,6 +29,38 @@ lists the period's pull requests with their waits, and `/docs` describes every r
 `data/review_health.db`, a copy of GitHub data: to reset it, delete the file, and the next sync rebuilds it.
 Settings that are not secret live in `config/review_health.toml`.
 
+## The page
+
+`GET /` serves one page. Choose a repository that the store holds and a period of 7 to 31 days. A link such as
+`/?repo=astral-sh/uv&from=2026-11-10&to=2026-11-24` opens that period. The page has three parts:
+
+1. **The period.** The headline signal in words, and one signal as bars over the 8 baseline periods and this one.
+   Then the 13 signals as tiles. Each status is a word; colour only adds to it.
+2. **The pull requests** of the selected bar: lines changed against hours to a first review, both on log scales. A
+   pull request that still waits is a hollow dot on the top line. Each number links to the pull request on GitHub.
+3. **The investigation.** The stored report of the period, or a new run with its steps as they come. Each number in
+   the report's text is a button that lights its fact in the evidence table. That row names the step and the tool
+   that returned the fact.
+
+To see the page with no token and no model key, run the demo. It writes an invented repository,
+`nordlys-labs/harbor`, into `data/demo.db`. It saves one report from the fake model, then serves the API and the page.
+
+```sh
+uv run python scripts/demo_page.py    # then open the link that it prints
+```
+
+The demo server has no model key, so the button saves the template report. The pull request links lead nowhere,
+because no such repository exists.
+
+The page is plain HTML, one CSS file and a few JavaScript modules in `src/review_health/api/page/`, with no build step.
+It loads nothing from another origin, and its own `Content-Security-Policy` header allows no inline script. A model
+writes the report's prose. So the script builds each node and sets its text, and never parses API text as HTML. Tests
+check both. Every number comes from the API. Each fact in a reply carries `shown`: the strings that the renderer writes
+for it. This holds for each signal and baseline fact of the finding, each pull request row, and each evidence item of a
+report. So the page formats no fact, and it agrees with the rendered text. It writes only axis ticks and whole counts
+itself. A route lists a period's stored investigations, newest first and without their reports:
+`GET /v1/repos/{owner}/{repo}/review-health/investigations?from=&to=`.
+
 ## What the headline means, and why
 
 The headline signal is the **median wait for a first review**: for each pull request that opened for review in the
@@ -347,7 +379,7 @@ Imports point down only. `tests/test_layers.py` parses every import and enforces
 6. `sync`, `recount`, `agent`: the sync job, a second count through another API, and the agent that investigates a
    finding.
 7. `bench`: snapshots, plants, cases, and the three layers of scores.
-8. `api`: the HTTP routes and the one error shape.
+8. `api`: the HTTP routes, the one error shape, and the page with its static files.
 9. `cli`: the one entry point, `review-health`. Only the CLI prints.
 
 ## Known limits
