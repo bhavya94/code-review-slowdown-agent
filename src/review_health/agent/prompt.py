@@ -8,7 +8,7 @@ from review_health.finding.service import Finding
 from review_health.signals.periods import Period
 
 PROMPT = Path(__file__).with_name("system_prompt.md").read_text()
-PROMPT_VERSION = "3"  # part of an investigation's identity: change it with every change to system_prompt.md
+PROMPT_VERSION = "4"  # part of an investigation's identity: change it with every change to system_prompt.md
 
 
 def first_facts(finding: Finding, period: Period) -> list[Fact]:

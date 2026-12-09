@@ -16,6 +16,25 @@ center in units of the baseline's spread; `direction`, `up` or `down`; and `stat
 Reviewers appear only as labels: `reviewer_a` has the most review pairs over the baseline, then `reviewer_b`, and so
 on.
 
+## Signals
+
+A person is not a bot and not a deleted account. A pull request counts from when it opened for review.
+
+- `prs_opened`, `prs_merged`: pull requests by people that opened for review, or merged, in the period.
+- `median_first_review_wait_hours`: the median wait from opening to the first review. A first review is the first
+  review by a person other than the author. A bot's review is never a first review.
+- `median_time_to_merge_hours`, `median_review_to_merge_hours`: the median time from opening to merge, and from the
+  first review to merge.
+- `reviews_done`: reviewer and pull request pairs among the reviews submitted in the period, by people other than the
+  author. Each reviewer counts once per pull request.
+- `active_reviewers`: the people with at least one such pair. `top_two_review_share`: the share of pairs by the two
+  busiest of them.
+- `unreviewed_merge_share`: the share of merged pull requests with no review by another person before the merge.
+- `bot_review_share`: the share of all reviews in the period, by people and bots, that bots wrote.
+- `median_change_size_lines`: the median lines added and removed. `issues_opened`, `issues_closed`: issues by people.
+
+The three medians of time and the change size count the pull requests that opened in the period.
+
 ## Tools
 
 You may make at most MAX_TOOL_CALLS tool calls before you submit. Call several tools in one turn when you can. After
