@@ -56,7 +56,7 @@ someone else and can do nothing about it, so a slowdown there is the one a team 
 | First review | The earliest review by another person at or after the open time, and not after a merge or close. |
 | Which period | A duration belongs to the period its pull request opened in. A count belongs to its event's period. |
 | Review pairs | Each reviewer counts once per pull request, on any pull request, whoever wrote it. |
-| Later events | Events after the last sync started are ignored, so a finding does not shift while a sync runs. |
+| Later events | Events after the last sync started are ignored, so a finding barely shifts while a sync runs. |
 | Text | No title, description, comment or file path is stored. File paths only set two flags, then are dropped. |
 
 The 13 signals: pull requests opened and merged; median time to merge; median wait for a first review; median time
@@ -82,4 +82,6 @@ Imports point down only. `tests/test_layers.py` parses every import and enforces
 - A bot account that GitHub types as a user counts as a person unless the TOML file lists it.
 - The test flag reads file paths, so a test that lives inside a source file is not seen. It reads at most 100 paths.
 - A pull request that still waits can raise a median later, after the period is reported.
+- A finding read while a sync runs can see one half-saved page. A pull request that turns into a draft drops out of the finding.
+- The recount can miss a pull request that changes while it pages through the REST API.
 - The data shows what goes together, not what causes what.

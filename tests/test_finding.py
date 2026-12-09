@@ -34,6 +34,12 @@ def test_a_wide_baseline_uses_its_spread() -> None:
     assert judge(hours(35.0), baseline, RULES).status == "usual"  # 18 / 5.9304 = 3.035
 
 
+def test_the_center_is_rounded_like_a_fact() -> None:
+    # The median of eight values of 7/3 is 2.3333333333333335; a fact's value keeps 4 places, so the center does too.
+    assert judge(hours(10.0), [hours(7 / 3)] * 8, RULES).center == 2.3333
+    assert judge(hours(None, n=0), [hours(7 / 3)] * 8, RULES).center == 2.3333
+
+
 def test_too_few_items_or_too_few_baseline_values_give_too_few() -> None:
     assert judge(hours(49.0, n=4), [hours(5.0)] * 8, RULES).status == "too_few"  # a median of 4 items
     assert judge(hours(49.0), [hours(5.0)] * 5 + [hours(None)] * 3, RULES).status == "too_few"  # 5 of 6 needed
@@ -77,3 +83,4 @@ async def test_a_period_outside_the_sync_is_not_covered(store: Store, nine_weeks
         await FindingService(synced, RULES).finding(REPO, Period(date(2026, 11, 16), date(2026, 11, 23)))
     await synced.close()
     assert caught.value.synced_through == SYNCED_THROUGH  # the period ends after the sync
+    assert "from 2026-09-14T00:00:00Z to 2026-11-20T00:00:00Z" in str(caught.value)  # the stored form, as in details

@@ -30,7 +30,7 @@ def judge(reading: Reading, baseline: list[Reading], rules: DetectorRules) -> Ve
         return Verdict(None, None, "too_few", None)
     center = median(values)
     if reading.value is None:
-        return Verdict(center, None, "too_few", None)
+        return Verdict(round(center, 4), None, "too_few", None)
     spread = MAD_TO_SIGMA * median(abs(value - center) for value in values)
     floor = max(rules.relative_floor * abs(center), rules.absolute_floors[reading.unit])
     score = (reading.value - center) / max(spread, floor)
@@ -39,4 +39,4 @@ def judge(reading: Reading, baseline: list[Reading], rules: DetectorRules) -> Ve
         status = "too_few"
     else:
         status = "unusual" if abs(score) >= rules.threshold else "usual"
-    return Verdict(center, round(score, 4), status, direction)
+    return Verdict(round(center, 4), round(score, 4), status, direction)  # the same 4 places as a fact's value
