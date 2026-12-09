@@ -31,7 +31,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     logs.configure(settings.secrets())
     if args.command == "serve":
         # log_config=None keeps uvicorn's records on the redacting handler.
-        uvicorn.run(create_app(), host=args.host, port=args.port, log_config=None)
+        uvicorn.run(create_app(settings), host=args.host, port=args.port, log_config=None)
     elif args.command == "sync":
         raise SystemExit(asyncio.run(_sync(settings, args.repo)))
 
