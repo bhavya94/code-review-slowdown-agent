@@ -6,7 +6,7 @@ import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Self
+from typing import Any, Self
 
 from pydantic import SecretStr
 
@@ -26,6 +26,31 @@ class DetectorRules:
 
 
 @dataclass(frozen=True)
+class Price:
+    """Dollars per million tokens of each kind."""
+
+    input: float
+    output: float
+    cache_write: float
+    cache_read: float
+
+
+@dataclass(frozen=True)
+class AgentRules:
+    """The model and the caps of one investigation. The TOML file explains each value."""
+
+    model: str
+    prices: dict[str, Price]  # by model ID
+    max_dollars_per_run: float
+    max_dollars_total: float
+
+    @classmethod
+    def from_toml(cls, table: dict[str, Any]) -> Self:
+        prices = {model: Price(**price) for model, price in table["prices"].items()}
+        return cls(**{name: value for name, value in table.items() if name != "prices"}, prices=prices)
+
+
+@dataclass(frozen=True)
 class Settings:
     github_token: SecretStr | None
     bot_logins: frozenset[str]
@@ -35,6 +60,7 @@ class Settings:
     database_path: Path
     history_days: int
     detector: DetectorRules
+    agent: AgentRules
 
     @classmethod
     def load(cls, environ: Mapping[str, str] = os.environ, config_path: Path = DEFAULT_CONFIG) -> Self:
@@ -49,6 +75,7 @@ class Settings:
             database_path=Path(rules["store"]["database"]),
             history_days=rules["sync"]["history_days"],
             detector=DetectorRules(**rules["detector"]),
+            agent=AgentRules.from_toml(rules["agent"]),
         )
 
     def secrets(self) -> list[str]:
