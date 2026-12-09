@@ -18,3 +18,17 @@ database = "data/review_health.db"
 # How far back the first sync reaches. 150 days covers a 14-day period that ended two weeks ago,
 # plus its 8 baseline periods.
 history_days = 150
+
+[detector]
+# A signal is unusual when |score| >= threshold, where score = (value - center) / max(spread, floor).
+# spread is 1.4826 x the median absolute deviation of the baseline. floor is the larger of
+# relative_floor x |center| and the absolute floor for the unit. Medians and shares need min_n items.
+threshold = 3.5
+relative_floor = 0.10
+min_n = 10
+
+[detector.absolute_floors]
+hours = 1.0
+share = 0.05
+count = 3.0
+lines = 10.0

@@ -15,6 +15,16 @@ DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "config" / "review_health
 
 
 @dataclass(frozen=True)
+class DetectorRules:
+    """When a signal counts as unusual. The TOML file explains each value."""
+
+    threshold: float
+    relative_floor: float
+    min_n: int
+    absolute_floors: dict[str, float]  # by unit: hours, share, count, lines
+
+
+@dataclass(frozen=True)
 class Settings:
     github_token: SecretStr | None
     bot_logins: frozenset[str]
@@ -23,6 +33,7 @@ class Settings:
     docs_path: re.Pattern[str]
     database_path: Path
     history_days: int
+    detector: DetectorRules
 
     @classmethod
     def load(cls, environ: Mapping[str, str] = os.environ, config_path: Path = DEFAULT_CONFIG) -> Self:
@@ -36,6 +47,7 @@ class Settings:
             docs_path=re.compile(rules["paths"]["docs"]),
             database_path=Path(rules["store"]["database"]),
             history_days=rules["sync"]["history_days"],
+            detector=DetectorRules(**rules["detector"]),
         )
 
     def secrets(self) -> list[str]:
