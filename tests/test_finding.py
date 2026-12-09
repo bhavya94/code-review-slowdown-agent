@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -11,7 +12,9 @@ from review_health.signals.definitions import Reading
 from review_health.signals.periods import Period
 from review_health.store.store import Store
 
-RULES = Settings.load({}).detector  # threshold 3.5, relative floor 0.10, min_n 10, floor 1 hour for hours
+# The numbers below are worked at threshold 3.5 and watch 2.0, whatever the TOML file holds.
+# Also relative floor 0.10, min_n 10, floor 1 hour for hours.
+RULES = replace(Settings.load({}).detector, threshold=3.5, watch=2.0)
 REPO = "nordlys-labs/tide"  # the repository in conftest.py's nine_weeks_db
 PERIOD = Period(date(2026, 11, 9), date(2026, 11, 16))
 SYNCED_THROUGH = datetime(2026, 11, 20, tzinfo=UTC)
