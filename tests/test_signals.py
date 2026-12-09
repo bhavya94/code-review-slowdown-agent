@@ -1,4 +1,4 @@
-"""The hand-worked case: a tiny repository, two periods, and each signal worked out by hand.
+"""The hand-worked case: a tiny repository, two periods, and each of the 13 signals worked out by hand.
 
 The period under test, P, is the week of 9 November 2026: [Nov 9, Nov 16). The week before it is E. The last sync
 started on Nov 18 at 00:00, so nothing after that counts. All times are UTC.
@@ -8,7 +8,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from review_health.signals.definitions import SIGNALS, Records
+from review_health.signals.definitions import SIGNALS, Records, caveats
 from review_health.signals.periods import Period
 from review_health.store.records import Issue, PullRequest, Review
 
@@ -102,13 +102,24 @@ def test_the_hand_worked_period() -> None:
         "prs_opened": (5, 5),
         # Eligible and merged in P: 102 and 105. 104 merged too, but a bot wrote it.
         "prs_merged": (2, 2),
+        # 102: Nov 10 09:00 to Nov 11 09:00 is 24 h. 105: 10:00 to 12:00 is 2 h. Median of 2 and 24.
+        "median_time_to_merge_hours": (13.0, 2),
+        # 102: 4 h (ben-osei at 13:00). 103: 48 h (chen-wu on Nov 12). 107: 72 h (ben-osei on Nov 16, after P).
+        # 105 has only a self-review; 108's review comes after the sync; the bot's review never counts.
+        "median_first_review_wait_hours": (48.0, 3),
+        # Only 102 is reviewed and merged: from Nov 10 13:00 to Nov 11 09:00.
+        "median_review_to_merge_hours": (20.0, 1),
         # Pairs in P: (ben-osei, 102), (ana-lima, 102), (chen-wu, 103), (chen-wu, 104).
         "reviews_done": (4, 4),
         "active_reviewers": (3, 3),
         # chen-wu has 2 pairs, then ben-osei and ana-lima 1 each: the busiest two have 3 of the 4 pairs.
         "top_two_review_share": (0.75, 4),
+        # Of 102 and 105, only 105 merged with no other person's review.
+        "unreviewed_merge_share": (0.5, 2),
         # Review events in P: three on 102, one each on 103, 104, 105 and 107. One of the 7 is a bot's.
         "bot_review_share": (pytest.approx(1 / 7), 7),
+        # Sizes of 102, 103, 105, 107, 108: 50, 150, 4, 10, 30. The middle one is 30.
+        "median_change_size_lines": (30.0, 5),
         # 201 and 204. 202 is a bot's.
         "issues_opened": (2, 2),
         # 203 closed in P. 204 closed on Nov 17, after P.
@@ -120,13 +131,24 @@ def test_the_week_before() -> None:
     assert readings(E) == {
         "prs_opened": (1, 1),  # 101
         "prs_merged": (1, 1),
+        "median_time_to_merge_hours": (24.0, 1),
+        "median_first_review_wait_hours": (6.0, 1),
+        "median_review_to_merge_hours": (18.0, 1),  # Nov 3 15:00 to Nov 4 09:00
         "reviews_done": (1, 1),
         "active_reviewers": (1, 1),
         "top_two_review_share": (1.0, 1),
+        "unreviewed_merge_share": (0.0, 1),
         "bot_review_share": (0.0, 1),
+        "median_change_size_lines": (12.0, 1),
         "issues_opened": (1, 1),  # 203
         "issues_closed": (0, 0),
     }
+
+
+def test_caveats_count_what_still_waits() -> None:
+    records = Records.cut(PULL_REQUESTS, REVIEWS, ISSUES, SYNCED_THROUGH, has_issues=True)
+    # Still open: 103, 107 and 108. Of those, only 108 has no first review yet.
+    assert caveats(P, records) == {"still_waiting_for_first_review": 1, "still_open": 3}
 
 
 def test_issue_signals_are_not_available_when_issues_are_off() -> None:
@@ -134,7 +156,8 @@ def test_issue_signals_are_not_available_when_issues_are_off() -> None:
     assert [SIGNALS[name](P, records).status for name in ("issues_opened", "issues_closed")] == ["not_available"] * 2
 
 
-def test_an_empty_period_has_no_shares() -> None:
+def test_an_empty_period_has_no_medians_and_no_shares() -> None:
     values = readings(Period(date(2026, 10, 5), date(2026, 10, 12)))
-    assert values["top_two_review_share"] == (None, 0)
+    assert values["median_first_review_wait_hours"] == (None, 0)
+    assert values["unreviewed_merge_share"] == (None, 0)
     assert values["prs_opened"] == (0, 0)
