@@ -2,8 +2,8 @@
 
 A small Python service that watches how fast a public GitHub repository reviews its pull requests. It copies the
 repository's pull requests, reviews and issues into SQLite. For a period you choose, it computes 13 signals and
-compares each one with the 8 periods before it. Each signal comes back usual or unusual, and every number carries a
-stable fact ID that a report can cite.
+compares each one with the 8 periods before it. Each signal comes back usual, borderline or unusual, and every number
+carries a stable fact ID that a report can cite.
 
 ## Run it
 
@@ -43,7 +43,8 @@ someone else and can do nothing about it, so a slowdown there is the one a team 
 - **Why against the repository's own past.** Teams differ: a 4-hour wait is slow for one project and fast for
   another. So the service compares a period with the 8 periods of the same length just before it. It scores the
   distance from their median in units of their spread, with a floor so a very steady past cannot make a tiny change
-  look huge. A score of 3.5 or more marks the signal unusual. A fixed limit would be wrong for most repositories.
+  look huge. A score of 3.5 or more marks the signal unusual, and 2.0 to 3.5 marks it borderline. A fixed limit would
+  be wrong for most repositories.
 
 ## Counting rules
 
@@ -58,6 +59,7 @@ someone else and can do nothing about it, so a slowdown there is the one a team 
 | Review pairs | Each reviewer counts once per pull request, on any pull request, whoever wrote it. |
 | Later events | Events after the last sync started are ignored, so a finding barely shifts while a sync runs. |
 | Text | No title, description, comment or file path is stored. File paths only set two flags, then are dropped. |
+| Status | `unusual` at a score of 3.5 or more, either way; `borderline` from 2.0; `usual` below. A median or share of fewer than 10 items is `too_few`, and so is a baseline with fewer than 6 values. Issue signals with issues off are `not_available`. |
 
 The 13 signals: pull requests opened and merged; median time to merge; median wait for a first review; median time
 from first review to merge; reviews done; active reviewers; the top-two review share; the unreviewed-merge share;

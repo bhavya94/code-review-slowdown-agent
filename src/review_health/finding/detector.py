@@ -14,7 +14,7 @@ MAD_TO_SIGMA = 1.4826  # scales the median absolute deviation to a standard devi
 class Verdict:
     center: float | None
     score: float | None
-    status: str  # usual, unusual, too_few or not_available
+    status: str  # usual, borderline, unusual, too_few or not_available
     direction: str | None  # up or down; None when the value equals the center or cannot be judged
 
 
@@ -38,5 +38,5 @@ def judge(reading: Reading, baseline: list[Reading], rules: DetectorRules) -> Ve
     if reading.unit != "count" and reading.n < rules.min_n:
         status = "too_few"
     else:
-        status = "unusual" if abs(score) >= rules.threshold else "usual"
+        status = "unusual" if abs(score) >= rules.threshold else "borderline" if abs(score) >= rules.watch else "usual"
     return Verdict(round(center, 4), round(score, 4), status, direction)  # the same 4 places as a fact's value

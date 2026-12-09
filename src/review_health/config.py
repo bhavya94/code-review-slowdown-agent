@@ -19,6 +19,7 @@ class DetectorRules:
     """When a signal counts as unusual. The TOML file explains each value."""
 
     threshold: float
+    watch: float  # the lowest |score| that is borderline; below it, usual
     relative_floor: float
     min_n: int
     absolute_floors: dict[str, float]  # by unit: hours, share, count, lines

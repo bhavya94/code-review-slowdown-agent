@@ -14,8 +14,11 @@ WEEK = {"from": "2026-11-09", "to": "2026-11-16"}
 
 
 @asynccontextmanager
-async def service(database: Path) -> AsyncIterator[httpx.AsyncClient]:
-    app = create_app(replace(Settings.load({}), database_path=database))
+async def service(database: Path, watch: float | None = None) -> AsyncIterator[httpx.AsyncClient]:
+    """The app on `database`. `watch` replaces the TOML file's watch level."""
+    settings = Settings.load({})
+    detector = replace(settings.detector, watch=settings.detector.watch if watch is None else watch)
+    app = create_app(replace(settings, database_path=database, detector=detector))
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://service") as client:
             yield client
@@ -31,6 +34,19 @@ async def test_the_finding_route_returns_facts_and_the_headline(nine_weeks_db: P
     assert wait["fact"] == {"id": "median_first_review_wait_hours/all:all/2026-11-09..2026-11-16", "value": 49.0,
                             "unit": "hours", "n": 12}  # fmt: skip
     assert len(finding["signals"]) == 13 and "members" not in reply.text
+
+
+async def test_a_score_past_the_watch_level_comes_back_borderline(nine_weeks_db: Path) -> None:
+    async with service(nine_weeks_db) as client:
+        usual = {
+            entry["signal"]: entry["status"] for entry in (await client.get(FINDING, params=WEEK)).json()["signals"]
+        }
+    async with service(nine_weeks_db, watch=0.5) as client:
+        watched = (await client.get(FINDING, params=WEEK)).json()
+    # Review pairs fell from 12 to 10: (10 - 12) / 3 = -0.67, short of 2.0 but past a watch level of 0.5.
+    statuses = {entry["signal"]: entry["status"] for entry in watched["signals"]}
+    assert (usual["reviews_done"], statuses["reviews_done"]) == ("usual", "borderline")
+    assert watched["headline"] == "median_first_review_wait_hours"  # a borderline signal is never the headline
 
 
 async def test_the_pull_request_rows_hold_the_waits_and_no_login(nine_weeks_db: Path) -> None:
