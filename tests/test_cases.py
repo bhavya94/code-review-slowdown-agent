@@ -87,11 +87,11 @@ def test_a_case_list_survives_its_file(tmp_path: Path) -> None:
     assert listed[0].to_json()["cause"] == "one_group_got_slower"
 
 
-def test_the_cli_will_not_build_held_out_cases_before_the_freeze(capsys: pytest.CaptureFixture[str]) -> None:
-    assert not BenchConfig.load().frozen  # bench/bench.toml, as committed before the freeze
+def test_after_the_freeze_the_cli_will_not_tune_again(capsys: pytest.CaptureFixture[str]) -> None:
+    assert BenchConfig.load().frozen  # bench/bench.toml, as committed at the freeze
     with pytest.raises(SystemExit) as exit_code:
-        main(["bench", "cases", "--set", "held-out"])
-    assert exit_code.value.code == 2 and "stay closed" in capsys.readouterr().out
+        main(["bench", "tune"])
+    assert exit_code.value.code == 2 and "Tuning has ended" in capsys.readouterr().out
 
 
 async def test_fitness_counts_the_periods_with_enough_waits(history: History) -> None:
