@@ -120,6 +120,14 @@ async def test_missing_repository_is_not_found() -> None:
         await drain(FakeGitHub(gone).client().pull_request_pages(RepoName("astral-sh", "uv-archive")))
 
 
+async def test_an_error_with_no_data_is_not_a_missing_repository() -> None:
+    message = "Something went wrong while executing your query."
+    broken = httpx.Response(200, json={"data": None, "errors": [{"message": message}]})
+    with pytest.raises(GitHubError) as caught:
+        await drain(FakeGitHub(broken).client().issue_pages(UV))
+    assert not isinstance(caught.value, RepoNotFound)
+
+
 async def test_redirect_is_not_followed() -> None:
     github = FakeGitHub(httpx.Response(301, headers={"location": "https://api.github.example/graphql"}))
     with pytest.raises(GitHubError):

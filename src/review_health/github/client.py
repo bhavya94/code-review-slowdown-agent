@@ -108,10 +108,11 @@ class GitHubClient:
         if response.status_code != 200:
             raise GitHubError(f"GitHub replied with HTTP {response.status_code}.")
         data = body.get("data") or {}
-        if data.get("repository") is None:
+        if "NOT_FOUND" in error_types and data.get("repository") is None:
             raise RepoNotFound(repo)
-        if error_types:
-            raise GitHubError(f"GitHub replied with errors: {', '.join(sorted(map(str, error_types)))}.")
+        if error_types or data.get("repository") is None:
+            kinds = ", ".join(sorted(str(kind) for kind in error_types if kind)) or "no data"
+            raise GitHubError(f"GitHub could not answer the query ({kinds}).")
         rate = data.get("rateLimit") or {}
         log.info("GitHub query for %s cost %s points; %s left", repo, rate.get("cost"), rate.get("remaining"))
         repository: dict[str, Any] = data["repository"]
