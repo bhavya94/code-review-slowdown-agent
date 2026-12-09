@@ -4,7 +4,9 @@ import argparse
 import asyncio
 import time
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date
+from pathlib import Path
 
 import uvicorn
 
@@ -24,12 +26,14 @@ from review_health.sync.job import SyncJob
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="review-health")
+    parser.add_argument("--database", type=Path, help="the SQLite file, instead of the TOML file's")
     commands = parser.add_subparsers(dest="command", required=True)
     serve = commands.add_parser("serve", help="serve the HTTP API")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
     sync = commands.add_parser("sync", help="copy one repository from GitHub into the store, as the API does")
     sync.add_argument("repo", help="owner/name, such as astral-sh/uv")
+    sync.add_argument("--history-days", type=int, help="how far back a first sync reaches, instead of the TOML file's")
     recount = commands.add_parser("recount", help="count six signals again through GitHub's REST API, and compare")
     recount.add_argument("repo", help="owner/name, such as astral-sh/uv")
     recount.add_argument("start", metavar="from", type=date.fromisoformat, help="first day, such as 2026-11-10")
@@ -39,6 +43,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     settings = Settings.load()
+    if args.database:
+        settings = replace(settings, database_path=args.database)
+    if args.command == "sync" and args.history_days:
+        settings = replace(settings, history_days=args.history_days)
     logs.configure(settings.secrets())
     if args.command == "serve":
         # log_config=None keeps uvicorn's records on the redacting handler.
