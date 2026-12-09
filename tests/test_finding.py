@@ -1,5 +1,5 @@
 from collections.abc import AsyncIterator
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
@@ -9,11 +9,10 @@ from review_health.finding.detector import judge
 from review_health.finding.service import FindingService, NotCovered
 from review_health.signals.definitions import Reading
 from review_health.signals.periods import Period
-from review_health.store.records import PullRequest, Review, SyncState
 from review_health.store.store import Store
 
 RULES = Settings.load({}).detector  # threshold 3.5, relative floor 0.10, min_n 10, floor 1 hour for hours
-REPO = "nordlys-labs/tide"
+REPO = "nordlys-labs/tide"  # the repository in conftest.py's nine_weeks_db
 PERIOD = Period(date(2026, 11, 9), date(2026, 11, 16))
 SYNCED_THROUGH = datetime(2026, 11, 20, tzinfo=UTC)
 
@@ -53,31 +52,10 @@ async def store(tmp_path: Path) -> AsyncIterator[Store]:
     await store.close()
 
 
-async def nine_weeks(store: Store) -> None:
-    """12 pull requests a week for the 8 baseline weeks and the period. ben-osei reviews each one.
-
-    In the baseline the waits are 4, 5 and 6 hours, so each week's median is 5. In the period they are 48, 49 and
-    50 hours, so the median is 49.
-    """
-    prs: list[PullRequest] = []
-    reviews: list[Review] = []
-    for week in [*PERIOD.baseline(), PERIOD]:
-        for i in range(12):
-            number = 9000 + len(prs)
-            opened = week.start_at + timedelta(hours=10 + 12 * i)
-            wait = (48 if week == PERIOD else 4) + i % 3
-            prs.append(PullRequest(REPO, number, "ana-lima", True, False, "OPEN", opened, opened, None, None, opened,
-                                   20, 5, 2, False, False))  # fmt: skip
-            reviews.append(Review(REPO, f"PRR_{number}", number, "ben-osei", True, "APPROVED",
-                                  opened + timedelta(hours=wait)))  # fmt: skip
-    await store.upsert(prs, reviews)
-    covered = PERIOD.baseline()[0].start_at
-    await store.upsert([SyncState(REPO, "done", synced_through=SYNCED_THROUGH, covered_from=covered, has_issues=True)])
-
-
-async def test_the_finding_names_the_slower_first_review_as_the_headline(store: Store) -> None:
-    await nine_weeks(store)
+async def test_the_finding_names_the_slower_first_review_as_the_headline(nine_weeks_db: Path) -> None:
+    store = await Store.open(nine_weeks_db)
     finding = await FindingService(store, RULES).finding(REPO, PERIOD)
+    await store.close()
     entries = {entry.signal: entry for entry in finding.signals}
     wait = entries["median_first_review_wait_hours"]
 
@@ -91,10 +69,11 @@ async def test_the_finding_names_the_slower_first_review_as_the_headline(store: 
     assert finding.caveats == {"still_waiting_for_first_review": 0, "still_open": 12}
 
 
-async def test_a_period_outside_the_sync_is_not_covered(store: Store) -> None:
+async def test_a_period_outside_the_sync_is_not_covered(store: Store, nine_weeks_db: Path) -> None:
     with pytest.raises(NotCovered):
-        await FindingService(store, RULES).finding(REPO, PERIOD)  # no sync yet
-    await nine_weeks(store)
+        await FindingService(store, RULES).finding(REPO, PERIOD)  # an empty store: no sync yet
+    synced = await Store.open(nine_weeks_db)
     with pytest.raises(NotCovered) as caught:
-        await FindingService(store, RULES).finding(REPO, Period(date(2026, 11, 16), date(2026, 11, 23)))
+        await FindingService(synced, RULES).finding(REPO, Period(date(2026, 11, 16), date(2026, 11, 23)))
+    await synced.close()
     assert caught.value.synced_through == SYNCED_THROUGH  # the period ends after the sync

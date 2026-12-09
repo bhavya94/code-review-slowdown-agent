@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 
 from review_health.api.errors import ApiError
 from review_health.github.names import InvalidRepoName, RepoName
-from review_health.store.records import SyncState
+from review_health.store.records import SyncState, to_text
 from review_health.sync.registry import SyncRefused
 
 router = APIRouter()
@@ -24,7 +24,7 @@ def repo_name(owner: str, repo: str) -> RepoName:
 
 
 def state_body(state: SyncState) -> dict[str, Any]:
-    return {name: value.isoformat() if isinstance(value, datetime) else value for name, value in vars(state).items()}
+    return {name: to_text(value) if isinstance(value, datetime) else value for name, value in vars(state).items()}
 
 
 @router.post("/v1/repos/{owner}/{repo}/sync", status_code=202)
@@ -36,7 +36,7 @@ async def start_sync(owner: str, repo: str, request: Request) -> JSONResponse:
     except SyncRefused as refused:
         details, headers = {}, None
         if refused.retry_at:
-            details = {"retry_at": refused.retry_at.isoformat()}
+            details = {"retry_at": to_text(refused.retry_at)}
             headers = {"Retry-After": str(math.ceil((refused.retry_at - datetime.now(UTC)).total_seconds()))}
         raise ApiError(503, refused.code, str(refused), details, headers) from refused
     return JSONResponse(state_body(state), status_code=202)

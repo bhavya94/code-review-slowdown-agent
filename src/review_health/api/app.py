@@ -6,8 +6,9 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI
 
-from review_health.api import errors, sync_routes
+from review_health.api import errors, finding_routes, sync_routes
 from review_health.config import Settings
+from review_health.finding.service import FindingService
 from review_health.github.client import GitHubClient
 from review_health.github.parse import PageParser
 from review_health.store.store import Store
@@ -25,6 +26,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
         client = GitHubClient(settings.github_token, transport) if settings.github_token else None
         registry = SyncRegistry(store, client, PageParser(settings), settings.history_days)
         app.state.store, app.state.registry = store, registry
+        app.state.findings = FindingService(store, settings.detector)
         try:
             yield
         finally:
@@ -40,4 +42,5 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
         return {"status": "ok"}
 
     app.include_router(sync_routes.router)
+    app.include_router(finding_routes.router)
     return app
