@@ -1,0 +1,38 @@
+from pathlib import Path
+
+from review_health.config import Settings
+
+TOKEN = "fake-token-for-tests"
+
+
+def test_token_comes_from_the_environment_and_stays_hidden() -> None:
+    settings = Settings.load({"GITHUB_TOKEN": TOKEN})
+    assert settings.github_token is not None
+    assert settings.github_token.get_secret_value() == TOKEN
+    assert TOKEN not in repr(settings)
+    assert settings.secrets() == [TOKEN]
+
+
+def test_no_token_means_no_secret() -> None:
+    settings = Settings.load({})
+    assert settings.github_token is None
+    assert settings.secrets() == []
+
+
+def test_rules_come_from_the_toml_file(tmp_path: Path) -> None:
+    config = tmp_path / "review_health.toml"
+    config.write_text('[bots]\nextra_logins = ["Release-Train"]\n[paths]\ntest = "^tests/"\ndocs = "^docs/"\n')
+    settings = Settings.load({}, config)
+    assert settings.bot_logins == {"release-train"}
+    assert settings.test_path.search("tests/test_sync.py")
+    assert not settings.test_path.search("crates/uv/tests/it/sync.rs")
+
+
+def test_bundled_patterns_sort_real_paths() -> None:
+    settings = Settings.load({})
+    tests = ["crates/uv/tests/it/pip_install.rs", "tests/test_store.py", "pkg/client_test.go", "web/app.test.ts"]
+    docs = ["docs/guides/install.md", "README.md", "CHANGELOG.rst", "Doc/howto/logging.html"]
+    neither = ["crates/uv-resolver/src/lib.rs", "Cargo.toml", "docs_build.py"]
+    assert all(settings.test_path.search(path) for path in tests)
+    assert all(settings.docs_path.search(path) for path in docs)
+    assert not any(settings.test_path.search(path) or settings.docs_path.search(path) for path in neither)

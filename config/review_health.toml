@@ -1,0 +1,11 @@
+# Rules that are not secret. Secrets come from the environment only.
+
+[bots]
+# Accounts that are bots but that GitHub reports as users. A login ending in "[bot]",
+# and an account of type Bot, are bots already.
+extra_logins = []
+
+[paths]
+# Regular expressions, matched against each changed file path.
+test = '(^|/)(tests?|__tests__|testing)(/|$)|(^|/)test_[^/]*$|_test\.[a-z]+$|\.test\.[a-z]+$'
+docs = '(?i)(^|/)docs?/|\.(md|rst|txt)$'
