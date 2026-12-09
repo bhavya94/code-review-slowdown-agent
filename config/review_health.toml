@@ -9,3 +9,12 @@ extra_logins = []
 # Regular expressions, matched against each changed file path.
 test = '(^|/)(tests?|__tests__|testing)(/|$)|(^|/)test_[^/]*$|_test\.[a-z]+$|\.test\.[a-z]+$'
 docs = '(?i)(^|/)docs?/|\.(md|rst|txt)$'
+
+[store]
+# The SQLite file, a copy of GitHub data. Delete it to reset; the next sync rebuilds it.
+database = "data/review_health.db"
+
+[sync]
+# How far back the first sync reaches. 150 days covers a 14-day period that ended two weeks ago,
+# plus its 8 baseline periods.
+history_days = 150

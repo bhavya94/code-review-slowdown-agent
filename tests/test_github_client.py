@@ -64,8 +64,10 @@ async def test_pages_follow_the_cursor_on_one_fixed_host() -> None:
         pull_requests(pull_request(23558), pull_request(23535), next_cursor="Y3Vyc29yOnYyOpK0MjAyNi0xMi0wN1Qy"),
         pull_requests(pull_request(23401)),
     )
-    pages = await drain(github.client().pull_request_pages(UV))
+    client = github.client()
+    pages = await drain(client.pull_request_pages(UV))
     assert [[node["number"] for node in page.nodes] for page in pages] == [[23558, 23535], [23401]]
+    assert (client.calls, client.points) == (2, 4)
     assert [github.variables(i)["after"] for i in range(2)] == [None, "Y3Vyc29yOnYyOpK0MjAyNi0xMi0wN1Qy"]
     for request in github.requests:
         assert (request.method, str(request.url)) == ("POST", "https://api.github.com/graphql")

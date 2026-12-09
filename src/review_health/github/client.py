@@ -63,6 +63,8 @@ class GitHubClient:
         `retry_waits` holds one wait for each extra try after a short fault. Tests pass no waits, or zeros.
         """
         self._retry_waits = retry_waits
+        self.calls = 0  # POSTs sent, retries included
+        self.points = 0  # rate-limit points that GitHub charged
         self._http = httpx.AsyncClient(
             base_url=GITHUB_API,
             headers={"Authorization": f"Bearer {token.get_secret_value()}"},
@@ -113,6 +115,7 @@ class GitHubClient:
         tries = 0
         while True:
             try:
+                self.calls += 1
                 response = await self._http.post("/graphql", json=payload)
                 if response.status_code not in RETRY_STATUSES or tries == len(self._retry_waits):
                     return response
@@ -150,6 +153,7 @@ class GitHubClient:
             kinds = ", ".join(sorted(str(kind) for kind in error_types if kind)) or "no data"
             raise GitHubError(f"GitHub could not answer the query ({kinds}).")
         rate = data.get("rateLimit") or {}
+        self.points += rate.get("cost") or 0
         log.info("GitHub query for %s cost %s points; %s left", repo, rate.get("cost"), rate.get("remaining"))
         repository: dict[str, Any] = data["repository"]
         return repository

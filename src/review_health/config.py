@@ -21,6 +21,8 @@ class Settings:
     """Extra bot logins, in lower case. GitHub logins ignore case."""
     test_path: re.Pattern[str]
     docs_path: re.Pattern[str]
+    database_path: Path
+    history_days: int
 
     @classmethod
     def load(cls, environ: Mapping[str, str] = os.environ, config_path: Path = DEFAULT_CONFIG) -> Self:
@@ -32,6 +34,8 @@ class Settings:
             bot_logins=frozenset(login.lower() for login in rules["bots"]["extra_logins"]),
             test_path=re.compile(rules["paths"]["test"]),
             docs_path=re.compile(rules["paths"]["docs"]),
+            database_path=Path(rules["store"]["database"]),
+            history_days=rules["sync"]["history_days"],
         )
 
     def secrets(self) -> list[str]:
