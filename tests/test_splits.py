@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime
 
 from review_health.signals.definitions import SIGNALS, Records
 from review_health.signals.periods import Period
-from review_health.signals.splits import author_groups, groups, kind, reviewer_labels, size_band
+from review_health.signals.splits import author_groups, groups, kind, reviewer_label, reviewer_labels, size_band
 from review_health.store.records import PullRequest, Review
 
 REPO = "nordlys-labs/tide"
@@ -95,9 +95,15 @@ def test_an_author_group_counts_the_other_periods_of_the_window() -> None:
 def test_reviewers_are_ranked_by_baseline_pairs_then_period_pairs() -> None:
     # Pairs in E: ben-osei 2, ana-lima 1, chen-wu 1. In P: ana-lima 3, fay-lund 2, chen-wu 1.
     labels = reviewer_labels(WINDOW, RECORDS)
-    assert labels == {"ben-osei": "reviewer_1", "ana-lima": "reviewer_2", "chen-wu": "reviewer_3",
-                      "fay-lund": "reviewer_4"}  # fmt: skip
-    assert per_group("reviewer", "reviews_done", P) == {"reviewer_1": 0, "reviewer_2": 3, "reviewer_3": 1,
-                                                        "reviewer_4": 2}  # fmt: skip
-    assert per_group("reviewer", "reviews_done", E) == {"reviewer_1": 2, "reviewer_2": 1, "reviewer_3": 1,
-                                                        "reviewer_4": 0}  # fmt: skip
+    assert labels == {"ben-osei": "reviewer_a", "ana-lima": "reviewer_b", "chen-wu": "reviewer_c",
+                      "fay-lund": "reviewer_d"}  # fmt: skip
+    assert per_group("reviewer", "reviews_done", P) == {"reviewer_a": 0, "reviewer_b": 3, "reviewer_c": 1,
+                                                        "reviewer_d": 2}  # fmt: skip
+    assert per_group("reviewer", "reviews_done", E) == {"reviewer_a": 2, "reviewer_b": 1, "reviewer_c": 1,
+                                                        "reviewer_d": 0}  # fmt: skip
+
+
+def test_reviewer_labels_use_letters_past_z() -> None:
+    assert [reviewer_label(rank) for rank in (1, 2, 26, 27, 28, 52, 53, 702, 703)] == [
+        "reviewer_a", "reviewer_b", "reviewer_z", "reviewer_aa", "reviewer_ab", "reviewer_az", "reviewer_ba",
+        "reviewer_zz", "reviewer_aaa"]  # fmt: skip

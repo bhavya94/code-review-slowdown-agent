@@ -52,7 +52,7 @@ def author_groups(window: list[Period], records: Records) -> dict[int, str]:
 
 
 def reviewer_labels(window: list[Period], records: Records) -> dict[str, str]:
-    """`reviewer_1`, `reviewer_2`, ... for each reviewer in the window, by login. The login never leaves the service.
+    """`reviewer_a`, `reviewer_b`, ... for each reviewer in the window, by login. The login never leaves the service.
 
     The rank is by review pairs over the baseline, then by pairs in the period. The login only breaks a full tie, so the
     labels do not change from one run to the next.
@@ -61,7 +61,16 @@ def reviewer_labels(window: list[Period], records: Records) -> dict[str, str]:
     past = Counter(reviewer for earlier in baseline for reviewer, _ in pairs_in(earlier, records))
     now = Counter(reviewer for reviewer, _ in pairs_in(period, records))
     ranked = sorted(past.keys() | now.keys(), key=lambda reviewer: (-past[reviewer], -now[reviewer], reviewer))
-    return {reviewer: f"reviewer_{rank}" for rank, reviewer in enumerate(ranked, start=1)}
+    return {reviewer: reviewer_label(rank) for rank, reviewer in enumerate(ranked, start=1)}
+
+
+def reviewer_label(rank: int) -> str:
+    """Letters, not digits, so a report can name a reviewer in prose: a to z, then aa, ab, and so on."""
+    letters = ""
+    while rank:
+        rank, letter = divmod(rank - 1, 26)
+        letters = chr(ord("a") + letter) + letters
+    return f"reviewer_{letters}"
 
 
 def groups(split: str, window: list[Period], records: Records) -> dict[str, Records]:
