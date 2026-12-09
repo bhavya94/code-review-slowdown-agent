@@ -30,3 +30,8 @@ def test_real_names_pass(owner: str, name: str) -> None:
 def test_bad_names_fail(owner: str, name: str) -> None:
     with pytest.raises(InvalidRepoName):
         RepoName(owner, name)
+
+
+def test_names_ignore_case() -> None:
+    assert RepoName("Astral-Sh", "UV") == RepoName("astral-sh", "uv")
+    assert str(RepoName("PyCQA", "Flake8")) == "pycqa/flake8"
