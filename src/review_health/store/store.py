@@ -58,6 +58,12 @@ class Store:
                 raise
             await self._db.commit()
 
+    async def mark_interrupted(self) -> None:
+        """At startup: a sync state left `running` by a stopped process becomes `interrupted`."""
+        async with self._write_lock:
+            await self._db.execute("UPDATE sync_state SET status = 'interrupted' WHERE status = 'running'")
+            await self._db.commit()
+
     async def _write(self, records: Sequence[Row], batch_size: int) -> None:
         if not records:
             return

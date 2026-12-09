@@ -1,0 +1,51 @@
+"""The two sync routes: start or join a sync, and read its state."""
+
+import math
+from datetime import UTC, datetime
+from typing import Any
+
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
+
+from review_health.api.errors import ApiError
+from review_health.github.names import InvalidRepoName, RepoName
+from review_health.store.records import SyncState
+from review_health.sync.registry import SyncRefused
+
+router = APIRouter()
+
+
+def repo_name(owner: str, repo: str) -> RepoName:
+    """The checked name, or a 422. A bad name never reaches GitHub."""
+    try:
+        return RepoName(owner, repo)
+    except InvalidRepoName as error:
+        raise ApiError(422, "invalid_repo_name", str(error)) from error
+
+
+def state_body(state: SyncState) -> dict[str, Any]:
+    return {name: value.isoformat() if isinstance(value, datetime) else value for name, value in vars(state).items()}
+
+
+@router.post("/v1/repos/{owner}/{repo}/sync", status_code=202)
+async def start_sync(owner: str, repo: str, request: Request) -> JSONResponse:
+    """Start a sync, or join the one that runs. The reply comes at once; the job runs in the background."""
+    name = repo_name(owner, repo)
+    try:
+        state = await request.app.state.registry.start(name)
+    except SyncRefused as refused:
+        details, headers = {}, None
+        if refused.retry_at:
+            details = {"retry_at": refused.retry_at.isoformat()}
+            headers = {"Retry-After": str(math.ceil((refused.retry_at - datetime.now(UTC)).total_seconds()))}
+        raise ApiError(503, refused.code, str(refused), details, headers) from refused
+    return JSONResponse(state_body(state), status_code=202)
+
+
+@router.get("/v1/repos/{owner}/{repo}/sync")
+async def read_sync(owner: str, repo: str, request: Request) -> dict[str, Any]:
+    name = repo_name(owner, repo)
+    state = await request.app.state.store.read_sync_state(str(name))
+    if state is None:
+        raise ApiError(404, "not_synced", f"{name} was never synced. POST to this path to start a sync.")
+    return state_body(state)
