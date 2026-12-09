@@ -24,7 +24,8 @@ def template_report(finding: Finding, period: Period, reason: str) -> tuple[dict
     why = WHY.get(reason) or f"the model call failed ({reason.removeprefix('model_error:')})"
     unusual = [entry for entry in finding.signals if entry.status == "unusual"]
     parts = [f"{entry.signal} is {shown(entry.fact.value, entry.fact.unit)} against a usual "
-             f"{shown(entry.center, entry.fact.unit)}, a score of {entry.score}" for entry in unusual]  # fmt: skip
+             f"{shown(entry.center, entry.fact.unit)}, a score of {shown(entry.score, 'count')}"
+             for entry in unusual]  # fmt: skip
     found = f"The service marks these signals unusual: {'; '.join(parts)}." if unusual else "No signal is unusual."
     waiting, still_open = finding.caveats["still_waiting_for_first_review"], finding.caveats["still_open"]
     summary = (f"A model did not write this report, because {why}. {found} {waiting} pull requests still wait for a "

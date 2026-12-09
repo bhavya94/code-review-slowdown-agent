@@ -52,7 +52,7 @@ async def test_the_template_report_comes_from_the_finding_alone(nine_weeks_db: P
     report, cited = template_report(await nine_weeks_finding(nine_weeks_db), PERIOD, "max_turns")
     assert report == {
         "summary": "A model did not write this report, because the run hit its cap on model turns. The service marks "
-        "these signals unusual: median_first_review_wait_hours is 49 hours against a usual 5 hours, a score of 44.0. "
+        "these signals unusual: median_first_review_wait_hours is 49 hours against a usual 5 hours, a score of 44. "
         "0 pull requests still wait for a first review, and 12 are still open.",
         "checks": [], "likely_cause": "none", "actions": [],
         "meaning": "No cause was checked. The facts below are the service's own.",
