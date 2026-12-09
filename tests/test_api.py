@@ -35,6 +35,11 @@ async def test_healthz() -> None:
     assert reply.json() == {"status": "ok"}
 
 
+async def test_api_reference_carries_the_project_name() -> None:
+    reply = await call("GET", "/openapi.json")
+    assert reply.json()["info"]["title"] == "code-review-slowdown-agent"
+
+
 async def test_unknown_path_uses_the_error_shape() -> None:
     reply = await call("GET", "/v1/repos/astral-sh/uv/unknown")
     assert reply.status_code == 404
