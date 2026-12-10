@@ -469,7 +469,7 @@ every interval is wide.
 ### Run it
 
 ```sh
-make bench    # every score of both sets as one table: no token, no key, no network; 137 s on 2026-12-10
+make bench    # every score of both sets as one table: no token, no key, no network; 114 s and 137 s on 2026-12-10
 make gate     # each score against bench/baseline.json; exits 1 when one is worse by more than 0.02
 uv run review-health bench score --set held-out   # one set in full, with the cause table and the confidence check
 ```
