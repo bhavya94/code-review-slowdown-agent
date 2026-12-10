@@ -207,7 +207,10 @@ export async function showInvestigation(body, path, finding, current) {
       show(status, "No investigation of this period is stored yet. The button starts one.");
       return;
     }
-    const first = chosen ?? (runs.find((run) => run.status === "done") ?? runs[0]).id;
+    // The newest report that a model wrote; a template only when the period has none, so a template that the
+    // button saved never hides a model's report on a reload.
+    const newest = runs.find((run) => run.report_kind === "model") ?? runs.find((run) => run.status === "done");
+    const first = chosen ?? (newest ?? runs[0]).id;
     const select = el("select", { id: "run", on: { change: () => open(select.value) } }, runs.map((run) => el("option",
       { value: run.id, selected: run.id === first }, `${run.model}, prompt ${run.prompt_version}, `
         + `${run.started_at}, ${run.status}`)));

@@ -1,5 +1,6 @@
 """The demo: the committed snapshot of astral-sh/uv and its stored real report, loaded as `make demo` loads them."""
 
+import asyncio
 from dataclasses import replace
 from pathlib import Path
 
@@ -47,3 +48,18 @@ async def test_the_demo_marks_the_period_and_returns_the_stored_report_with_its_
     assert cited and cited <= evidence.keys()
     tools = {step["number"]: step["tool"] for step in stored["steps"]} | {0: "first_message"}
     assert all(tools[item["step"]] == item["tool"] and item["shown"]["fact"] for item in evidence.values())
+
+
+async def test_after_the_button_with_no_key_the_list_still_marks_the_report_that_a_model_wrote(demo_db: Path) -> None:
+    app = create_app(replace(Settings.load({}), database_path=demo_db))
+    path = "/v1/repos/astral-sh/uv/review-health/investigations"
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://service") as client:
+            started = (await client.post(path, params=PERIOD)).json()  # the button, on a server with no key
+            task = app.state.investigations.task(started["id"])
+            if task:
+                await asyncio.wait_for(task, timeout=5)
+            runs = (await client.get(path, params=PERIOD)).json()
+    # Newest first, so the template comes first. The page opens the first run whose report a model wrote.
+    assert [(run["model"], run["status"], run["report_kind"]) for run in runs] == [
+        ("none", "done", "template"), ("claude-opus-5-5", "done", "model")]  # fmt: skip

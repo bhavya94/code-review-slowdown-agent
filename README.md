@@ -33,7 +33,8 @@ names bots reviewing instead as the likely cause. `tests/test_demo.py` loads the
 through the API.
 
 The demo server has no model key, so the button saves a template report beside the stored one. The first line of
-each report says who wrote it: a model, or code from a template.
+each report says who wrote it: a model, or code from a template. The page opens the newest report that a model wrote,
+and a template only when the period has no model report.
 
 How long it takes: in a fresh clone, from the start of `make demo` to the first 200 from `/healthz`. Measured on
 2026-12-09 on a MacBook Pro with an M1 chip and 8 GB of memory:
