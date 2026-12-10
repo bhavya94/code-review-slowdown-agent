@@ -1,4 +1,5 @@
 .PHONY: setup demo test lint serve bench gate help
+.DEFAULT_GOAL := help
 
 DEMO_DB = data/demo.db
 
