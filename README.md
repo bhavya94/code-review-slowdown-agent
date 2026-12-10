@@ -6,6 +6,8 @@ An agent names a likely cause, and code checks each number and verdict of its re
 
 ![The page on astral-sh/uv, 2026-11-10 to 2026-11-24. The median wait for a first review is 20.75 hours, against a usual 1.76 hours.](docs/page.png)
 
+`NOTES.md` gives a reviewer a short tour of the design, what should come next, and the trade-offs.
+
 ## Run it in 60 seconds
 
 Needs [uv](https://docs.astral.sh/uv/), and nothing else. uv reads `.python-version` and fetches CPython 3.12 when the
