@@ -547,7 +547,7 @@ Slack, and private keys. It counts the lines that match:
 
 ```sh
 P='gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|sk-ant-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
-git log --all -p --text | grep -cE "$P"    # 0, over 120 commits on 2026-12-10
+git log --all -p --text | grep -cE "$P"    # 0 on 2026-12-10: no line matches
 ```
 
 ## Performance
