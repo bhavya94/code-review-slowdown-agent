@@ -316,27 +316,12 @@ What the model can still get wrong: it can name a wrong cause that the rules all
 also put a placeholder in the wrong sentence, such as a sample size given as a wait. The checker reads numbers and
 verdicts, not meaning.
 
-### What a run costs, at prompt version 3
-
-On 2026-12-08, three fresh runs on `astral-sh/uv`, 2026-11-10 to 2026-11-24, with prompt version 3 and the cache
-breakpoint of that time, on the whole conversation. The bench's own runs, at version 4, are in How we measure it.
-
-| Run | Turns | Read calls + reports | Output tokens | Cache reads | Cache writes | Cost | Time | Checker |
-|---|---|---|---|---|---|---|---|---|
-| 1 | 2 | 5 + 1 report | 3,418 | 4,368 | 15,325 | $0.15 | 31 s | passed first time |
-| 2 | 2 | 5 + 1 report | 3,236 | 8,736 | 11,143 | $0.12 | 27 s | passed first time |
-| 3 | 2 | 5 + 1 report | 3,273 | 8,736 | 10,971 | $0.12 | 28 s | passed first time |
-
-Almost no input misses the cache: 6 tokens a run. Output, thinking included, and cache writes each make about half of
-the cost; cache reads cost under a cent. All three runs give the same answer. Bots reviewing instead is supported: bots wrote 84% of
-the reviews, against a usual 4%. More arrivals are ruled out. Less review done stays possible, because review pairs
-are borderline. A slower group stays possible, because no other group of those splits is usual.
-
 ## How we measure it
 
-The service says a period is slow and names a likely cause. To trust either, we need periods where the right answer is
-known. Real history has no known causes, so the bench makes some. It takes a quiet period of a real repository, plants
-one problem of known size and cause in its records, runs the unchanged service, and scores what comes back.
+The service says that a period is slow, and names a likely cause. To trust either, we need periods where the right
+answer is known. Real history has no known causes, so the bench makes some. It takes a quiet period of a real
+repository, and plants one problem of known size and cause in its records. Then it runs the unchanged service, and
+scores what comes back.
 
 ```
 snapshot of real history (6 repositories, no logins, no text)
@@ -353,14 +338,16 @@ left is the agent's.
 
 ### The data and the plants
 
-`bench/snapshots/` holds one file per repository, about a year of pull requests, reviews and issues as gzip of JSON
+`bench/snapshots/` holds one file per repository: about a year of pull requests, reviews and issues, as gzip of JSON
 lines. Each login is a pseudonym such as `user-0001`, and no file holds a title, a comment or a path. So the bench runs
 with no token and no key. `review-health snapshot export` writes a snapshot from a synced store, and `snapshot load`
-puts one back. The bench periods are 14 days long and do not overlap. Each has its 8 baseline periods inside the
-snapshot. The last one ends 16 days before the sync, so a tripled wait still ends before it.
+puts one back.
 
-A plant changes the raw records of one period the way a cause would, and the same code computes the 13 signals again.
-A plant goes into a quiet period, where no signal is unusual, so what the bench sees is what it planted.
+The bench periods are 14 days long and do not overlap. Each has its 8 baseline periods inside the snapshot. The last
+one ends 16 days before the sync, so a tripled wait still ends before it. A plant changes the raw records of one period
+the way a cause would. Then the same code computes the 13 signals again. A plant goes into a quiet period, where no
+signal is unusual, so what the bench sees is what it planted. A repository with fewer than 5 quiet periods uses the
+periods where the plant's own signals are usual.
 
 | Plant | What it changes in the period | Planted cause |
 |---|---|---|
@@ -372,39 +359,42 @@ A plant goes into a quiet period, where no signal is unusual, so what the bench 
 | `sample_shrunk` | Only 6 of the pull requests that the wait counts stay | `sample_too_small`, or none |
 | `none` | Nothing | none |
 
-Three causes are not planted, so they are not measured: `more_prs_arrived`, `mix_shifted` and
+Three causes have no plant, so the bench does not measure them: `more_prs_arrived`, `mix_shifted` and
 `team_did_less_overall`. Each needs a model of how a team reacts to the change, and we do not have one.
 
 ### The split
 
 Three repositories tune: `astral-sh/uv`, `pydantic/pydantic` and `pytest-dev/pytest`. Three are held out:
-`scikit-learn/scikit-learn`, `astral-sh/ruff` and `django/django`. Every tuned value was frozen in one commit before
-any held-out score. `bench/bench.toml` says `frozen = true` from then on: before it, the held-out set refuses to load,
-and after it the tuning command refuses to run. The tuning command has no held-out option at all.
+`scikit-learn/scikit-learn`, `astral-sh/ruff` and `django/django`. One commit froze every tuned value before any
+held-out score. From then on, `bench/bench.toml` says `frozen = true`. Before it, the held-out set refuses to load.
+After it, the tuning command refuses to run. The tuning command has no held-out option at all.
 
 ### The scores
 
 | Layer | Score | What it means |
 |---|---|---|
 | 1 | Recall at 1.5×, 2× and 3× | Of the planted slowdowns of that size, the share where the wait is `unusual` and up. |
-| 1 | Flag rate | Of the untouched periods, quiet or not, the share where the wait is flagged. Real history holds real events, so this is an upper bound on the false-alarm rate, not the rate itself. Beside it, the share with any signal unusual. |
-| 2 | Supportable | Of a plant's flagged cases, the share where the rules let the planted cause be `supported`, given every fact the tools can return. No model can do better under the checker. |
-| 2 | Another too | The share where the planted cause and another cause may both be supported. |
-| 2 | No cause | For `slowdown`, `none` and `sample_shrunk`: the share where no cause may be supported, apart from `sample_too_small` on a shrunk sample. The ceiling of restraint. |
+| 1 | Flag rate | Of the untouched periods, quiet or not, the share where the detector flags the wait. Real history holds real events, so this is an upper bound on the false-alarm rate, not the rate itself. Beside it, the share with any signal unusual. |
+| 2 | Supportable | Of a plant's flagged cases, the share where the rules let the planted cause be `supported`, given every fact that the tools can return. No model can do better under the checker. |
+| 2 | Another too | The share where the rules let both the planted cause and another cause be supported. |
+| 2 | No cause | For `slowdown`, `none` and `sample_shrunk`: the share where the rules support no cause, apart from `sample_too_small` on a shrunk sample. The ceiling of restraint. |
 | 3 | Cause match | Of the flagged planted-cause cases that ran, the share where `likely_cause` is the planted cause. |
 | 3 | Restraint | Of the `slowdown`, `none` and `sample_shrunk` runs, the share that names `none`, or `sample_too_small` for a shrunk sample. |
 | 3 | End to end | The share of all planted-cause cases that the detector flags, times the cause match. A detector miss counts. |
 | 3 | First-try pass | The share of runs whose first report passed the checker. |
 | 3 | Same answer in three runs | Of 10 held-out cases run three times, the share where all three name the same cause. |
 
-Each share has its count and a 90% interval from a bootstrap over cases, with a fixed seed. Cases of one repository
+Each share has its count, and a 90% interval from a bootstrap over cases with a fixed seed. Cases of one repository
 are not independent, so the intervals are too narrow.
 
 ### The results
 
+Every number below is from `make bench`, or from `uv run review-health bench score --set tune` and `--set held-out`.
+All three ran on 2026-12-10.
+
 The detector's threshold and watch level came from a rule fixed before any score. The rule takes the lowest threshold
-whose flag rate on the tuning repositories is 10% or less, else the lowest flag rate. No threshold reached 10%; 5.0 had the lowest
-rate, 5 of 48 periods. So the threshold is 5.0 and the watch level 3.5.
+whose flag rate on the tuning repositories is 10% or less, else the lowest flag rate. No threshold reached 10%. 5.0
+had the lowest rate, 5 of 48 periods. So the threshold is 5.0, and the watch level 3.5.
 
 Layer 1, the detector:
 
@@ -416,9 +406,9 @@ Layer 1, the detector:
 | Recall at 2× | 0.12 (3/25) [0.04, 0.24] | 0.16 (6/38) [0.08, 0.26] |
 | Recall at 3× | 0.16 (4/25) [0.04, 0.28] | 0.47 (18/38) [0.34, 0.61] |
 
-The first targets were 5% false alarms or fewer, and 90% recall or more at 3×. On the held-out repositories the flag
-rate is 2%, and recall at 3× is 47%. A tripled wait often still looks usual: many repositories' baselines swing widely,
-and a quiet period that starts fast stays within that swing.
+The first targets were 5% false alarms or fewer, and 90% recall or more at 3×. On the held-out repositories, the
+flag rate is 2%, and recall at 3× is 47%. A tripled wait often still looks usual. Many repositories' baselines swing
+widely, and a quiet period that starts fast stays within that swing.
 
 Layer 2, the cause rules, on each plant's judged cases:
 
@@ -432,9 +422,10 @@ Layer 2, the cause rules, on each plant's judged cases:
 | `slowdown` | | | 5/9, 7/27 |
 | `none` | | | 17/25, 27/38 |
 
-At threshold 5.0 the rules rarely let `one_reviewer_stepped_back` or `less_review_done` be supported. A top reviewer
-who stops entirely scores only -2 to -5, because one reviewer's count swings from period to period. And
-`one_group_got_slower` passes too easily: one group of a split that stays within its own wide past is enough.
+At threshold 5.0, the rules rarely let `one_reviewer_stepped_back` or `less_review_done` be supported. One reviewer's
+count swings from period to period, so a top reviewer who stops often stays inside that swing. And
+`one_group_got_slower` passes too easily: one group of a split that stays within its own wide past is enough. On the
+held-out `slowdown` plants, the rules let it be supported in 20 of 27 judged cases.
 
 Layer 3, the agent, at prompt version 4:
 
@@ -451,12 +442,13 @@ Layer 3, the agent, at prompt version 4:
 | Median seconds, 90th percentile | 25.5, 39.9 | 25.9, 40.8 | 12.7, 16.7 | 22.3, 27.8 |
 | Median dollars, 90th percentile | $0.113, $0.207 | $0.124, $0.241 | $0.035, $0.069 | $0.005, $0.008 |
 
-The agent's most common wrong answer is `one_group_got_slower`, the cause that the rules let through too easily. On
-the held-out set the cheaper models name the planted cause about as often as `claude-opus-5-5`, at a fraction of the
-cost; `claude-haiku-5-5` fails the checker far more often. The paid runs of the milestone cost $13.97: 161 runs in
-`bench/runs.jsonl`.
+The agent's most common wrong answer is `one_group_got_slower`, the cause that the rules let through too easily. On the
+held-out set, the two cheaper models name the planted cause 10 times in 21, against 11 for `claude-opus-5-5`. Their
+median cost is about 29% and 4% of its median. But `claude-haiku-5-5` passes the checker at its first try in only 9
+of 37 runs. The default model is still `claude-opus-5-5`, and the choice is open. The paid runs cost $13.97 in all:
+161 runs, each stored in `bench/runs.jsonl` with its cost.
 
-The confidence table, fitted on the 30 tuning runs, is a weak guide. On the held-out runs:
+The confidence table is weak. Its three bins hold 12, 9 and 9 of the 30 tuning runs. On the held-out runs:
 
 | Evidence key | Stated confidence | Observed share right |
 |---|---|---|
@@ -464,8 +456,9 @@ The confidence table, fitted on the 30 tuning runs, is a weak guide. On the held
 | A cause whose strongest fact scores below 10 | 0.64 | 0.54 (7/13) [0.31, 0.77] |
 | A cause whose strongest fact scores 10 or more | 0.45 | 0.62 (8/13) [0.38, 0.85] |
 
-Its Brier score is 0.265 [0.239, 0.288], against 0.253 [0.235, 0.271] for a constant forecast at the tuning share
-right. With about 40 runs a set, every interval is wide.
+Its Brier score is 0.265 [0.239, 0.288]. A constant forecast at the tuning share right scores 0.253 [0.235, 0.271],
+and lower is better. So, held out, the table did worse than one fixed share for every report. With about 40 runs a set,
+every interval is wide.
 
 ### What is not measured
 
@@ -476,15 +469,111 @@ right. With about 40 runs a set, every interval is wide.
 ### Run it
 
 ```sh
-make bench    # every score of both sets as one table: no token, no key, no network, under two minutes
+make bench    # every score of both sets as one table: no token, no key, no network; 137 s on 2026-12-10
 make gate     # each score against bench/baseline.json; exits 1 when one is worse by more than 0.02
 uv run review-health bench score --set held-out   # one set in full, with the cause table and the confidence check
 ```
 
-To build the bench again: `review-health snapshot export`, `bench fitness`, `bench tune` (it refuses after the
-freeze), `bench cases`, `bench confidence`, and `bench gate --update`. The only paid command is
+To build the bench again, run these in order:
+
+1. `review-health snapshot export`
+2. `bench fitness`
+3. `bench tune`, which refuses after the freeze
+4. `bench cases`
+5. `bench confidence`
+6. `bench gate --update`
+
+The only paid command is
 `uv run --env-file .env review-health bench run --budget <dollars> [--model <id>] [--set tune|held-out]`. It prints
-its plan and its cost first, skips each stored run, and starts a run only while the budget cannot be passed.
+its plan and its cost first, and skips each stored run. It starts a run only while the run cannot pass the budget.
+
+## Do the numbers add up?
+
+Four checks compare the service's numbers with a second count.
+
+1. **A recount through a second API.** The sync reads GitHub's GraphQL API. `recount` counts six signals again from
+   GitHub's REST API, by the same rules, and prints both counts side by side. It ignores events after the last sync.
+   It names each item that differs, and marks the ones that changed after the sync. It exits 0 on a full match.
+   It needs a token, so the demo cannot run it:
+
+   ```sh
+   uv run --env-file .env review-health recount astral-sh/uv 2026-11-10 2026-11-24
+   ```
+
+   The six signals are pull requests opened and merged, the median wait for a first review, reviews done, and issues
+   opened and closed. `tests/test_recount.py` runs the same counts on recorded REST pages, with no network:
+
+   ```
+   $ uv run pytest tests/test_recount.py -v
+   tests/test_recount.py::test_the_recount_counts_the_rest_pages_by_the_same_rules PASSED [ 33%]
+   tests/test_recount.py::test_a_next_link_to_another_host_is_refused PASSED [ 66%]
+   tests/test_recount.py::test_compare_names_the_items_that_differ_and_marks_later_changes PASSED [100%]
+   ```
+
+2. **The snapshot against its store.** A loaded snapshot gives the same finding as the store that it came from:
+   `tests/test_snapshot.py`, `test_a_loaded_snapshot_gives_the_same_finding`.
+3. **The page against the API.** Each fact in a reply carries `shown`, the strings that the renderer writes. This
+   holds for each signal and baseline fact, each pull request row, and each evidence item. The page writes those
+   strings, and formats only axis ticks and whole counts itself. `tests/test_finding_routes.py`,
+   `test_each_fact_of_the_finding_comes_with_the_renderers_strings`, and `tests/test_investigation_routes.py`,
+   `test_each_evidence_item_shows_the_text_that_the_renderer_wrote`, check it.
+4. **The bench against its baseline.** `make gate` measures every bench score again, and compares each with
+   `bench/baseline.json`:
+
+   ```
+   $ make gate
+   uv run review-health bench gate
+   56 scores against the baseline, with a margin of 0.02: none fell.
+   ```
+
+## Security
+
+| Risk | What the code does | Test |
+|---|---|---|
+| A token in a log or an error | The token comes from the environment only, and settings hold it as a hidden secret. The logger hides it and the `Authorization` header. An error from GitHub never echoes it. | `tests/test_config.py`: `test_token_comes_from_the_environment_and_stays_hidden`; `tests/test_logs.py`: `test_log_hides_the_token_and_the_authorization_header`; `tests/test_github_client.py`: `test_failure_is_a_github_error_that_never_echoes_the_token` |
+| A token in the repository | Git ignores `.env`. A scan of every commit on every branch finds no token-shaped string. | The scan below |
+| Prompt injection through repository text | The queries ask for no title, description, comment or file path, and the store holds none. The model sees facts with IDs and pseudonyms only. Its tool inputs are typed, and a bad one comes back as an error. | `tests/test_github_client.py`: `test_queries_ask_for_no_text`; `tests/test_github_parse.py`: `test_the_store_holds_no_title_body_or_path`; `tests/test_tools.py`: `test_an_unknown_tool_and_bad_inputs_come_back_as_errors` |
+| A login in a reply, a report or a file | Reviewers appear as `reviewer_a`, `reviewer_b`. Snapshots and stored bench runs hold pseudonyms. | `tests/test_investigation_routes.py`: `test_no_login_reaches_the_model_or_any_reply`; `tests/test_snapshot.py`: `test_a_snapshot_holds_no_login`; `tests/test_runner.py`: `test_a_stored_run_holds_labels_and_never_a_login` |
+| A request to another host | The service checks a repository name before any call. The GitHub client posts to one fixed host and follows no redirect. The recount refuses a next link to another host. | `tests/test_sync_routes.py`: `test_a_bad_name_gets_422_and_no_call`; `tests/test_github_client.py`: `test_pages_follow_the_cursor_on_one_fixed_host`, `test_redirect_is_not_followed`; `tests/test_recount.py`: `test_a_next_link_to_another_host_is_refused` |
+| Model prose on the page | The page loads nothing from another origin. Its `Content-Security-Policy` header allows no inline script. The script builds each node and sets its text, and never parses API text as HTML. | `tests/test_page.py`: `test_the_page_comes_with_its_policy_and_the_docs_stay_as_they_were`, `test_the_page_loads_nothing_from_another_origin_and_runs_no_inline_code`, `test_no_script_parses_text_as_markup` |
+| An error reply that leaks a value | Every error has one shape. An unexpected error hides its text, and a bad input names its field without echoing it. | `tests/test_api.py`: `test_unexpected_error_hides_its_text`, `test_invalid_input_names_the_field_without_echoing_it` |
+| Spend | Caps per run and for the whole store, in the TOML file. The meter refuses a model call that would start at a cap. The bench runner stops before a run that could pass its budget. `make demo` unsets both keys for its server. | `tests/test_model_meter.py`: `test_the_meter_refuses_a_call_that_would_start_at_a_cap`; `tests/test_investigator.py`: `test_each_cap_ends_the_run_with_a_template_that_names_it`; `tests/test_runner.py`: `test_the_runner_stops_before_a_run_that_could_pass_the_budget` |
+
+The page is plain HTML, one CSS file and a few JavaScript modules in `src/review_health/api/page/`. It has no build
+step.
+
+The secret scan reads every change of every commit, with the token shapes of GitHub, Anthropic, AWS, Google and
+Slack, and private keys. It counts the lines that match:
+
+```sh
+P='gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|sk-ant-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+git log --all -p --text | grep -cE "$P"    # 0, over 120 commits on 2026-12-10
+```
+
+## Performance
+
+**What is stored, and why.** SQLite, in one file, in WAL mode. The store holds one row per pull request, review and
+issue, with no text. It also holds the sync state of each repository, and each investigation with its steps. A finding
+reads only the store, so no finding waits on GitHub. After `make demo`, `data/demo.db` holds a year of `astral-sh/uv` in 3,538,944 bytes.
+
+**A finding.** On the demo store, the finding of one 14-day period takes 0.10 s, and the pull request list takes
+0.04 s. Each is the median of 5 calls, timed with `curl -w "%{time_total}"`. The service computes a finding
+again on each request, from the store.
+
+**A second request for the same period.** It makes no upstream call: only the sync route holds a GitHub client. It
+makes no model call either: the same investigation POST replies 200 with the stored run. On the demo, that reply took
+0.12 s. `tests/test_investigation_routes.py`, `test_the_same_post_twice_returns_the_stored_run_without_a_second_model_call`,
+proves it.
+
+**A sync.** One GraphQL call reads 50 pull requests, with up to 100 reviews each. A pull request with more reviews gets
+one more call for each further 100. One call reads 100 issues. A first sync reaches back 150 days, and a later one
+reads only what changed since the last sync, less five minutes. `sync` prints its count of calls, its rate points and
+its seconds. This README has no measured sync time yet.
+
+**An investigation.** At prompt version 4, the median run of `claude-opus-5-5` on the held-out set takes 2 model turns,
+5 read calls and 25.9 s. It costs $0.124, and $0.241 at the 90th percentile. The demo's stored run cost $0.136 in
+27.3 s. The bench table above gives the same figures for the two cheaper models. They come from
+`uv run review-health bench score --set held-out`.
 
 ## Use your own repository
 
@@ -548,9 +637,15 @@ Imports point down only. `tests/test_layers.py` parses every import and enforces
   store, and sync again.
 - The test flag reads file paths, so a test that lives inside a source file is not seen. It reads at most 100 paths.
 - A pull request that still waits can raise a median later, after the period is reported.
-- A finding read while a sync runs can see one half-saved page. A pull request that turns into a draft drops out of the finding.
+- A finding read while a sync runs can see one half-saved page. A pull request that turns into a draft drops out of
+  the finding.
 - The recount can miss a pull request that changes while it pages through the REST API.
+- A sync has no resume. A first sync that fails starts again from the newest page. A rate limit ends a sync with the
+  time to try again: the sync does not wait and go on. So a long first sync of a busy repository must finish in one go.
 - The data shows what goes together, not what causes what.
 - The checker reads numbers and verdicts, not meaning. A placeholder can sit in the wrong sentence, such as a wait
   given as a sample size. A wording check is future work.
 - Two runs at once each check the whole-store dollar cap against what was spent before they started.
+- The confidence figure is weak. On the held-out runs, it scored worse than a constant forecast.
+- The bench has one version, and its held-out set is scored already. A later change scored on the same set gets no
+  clean held-out score.
