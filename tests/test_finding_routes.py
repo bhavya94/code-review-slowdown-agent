@@ -29,6 +29,27 @@ async def service(database: Path, watch: float | None = None) -> AsyncIterator[h
             yield client
 
 
+async def test_the_api_reference_shows_the_real_error_shape_and_the_finding_fields(nine_weeks_db: Path) -> None:
+    async with service(nine_weeks_db) as client:
+        document = (await client.get("/openapi.json")).json()
+        finding = await client.get(FINDING, params=WEEK)
+        refused = await client.get(FINDING, params={"from": "2026-11-09", "to": "2026-11-12"})
+    schemas = document["components"]["schemas"]
+
+    def fields(schema: dict[str, Any]) -> set[str]:
+        return set(schemas[schema["$ref"].rsplit("/", 1)[1]]["properties"])
+
+    replies = document["paths"]["/v1/repos/{owner}/{repo}/review-health"]["get"]["responses"]
+    error = replies["422"]["content"]["application/json"]["schema"]
+    assert (refused.status_code, fields(error), set(refused.json())) == (422, {"error"}, {"error"})
+    assert fields(schemas[error["$ref"].rsplit("/", 1)[1]]["properties"]["error"]) == set(refused.json()["error"])
+    assert fields(replies["200"]["content"]["application/json"]["schema"]) == set(finding.json())
+    documented = {response["content"]["application/json"]["schema"]["$ref"] for path in document["paths"].values()
+                  for operation in path.values() for status, response in operation["responses"].items()
+                  if status[0] in "45"}  # fmt: skip
+    assert documented == {error["$ref"]} and "HTTPValidationError" not in schemas
+
+
 async def test_the_finding_route_returns_facts_and_the_headline(nine_weeks_db: Path) -> None:
     async with service(nine_weeks_db) as client:
         reply = await client.get(FINDING, params=WEEK)

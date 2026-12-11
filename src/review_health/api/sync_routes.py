@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from review_health.api.errors import ApiError
+from review_health.api.errors import ApiError, documented
 from review_health.github.names import InvalidRepoName, RepoName
 from review_health.store.records import SyncState, to_text
 from review_health.sync.registry import SyncRefused
@@ -27,7 +27,7 @@ def state_body(state: SyncState) -> dict[str, Any]:
     return {name: to_text(value) if isinstance(value, datetime) else value for name, value in vars(state).items()}
 
 
-@router.post("/v1/repos/{owner}/{repo}/sync", status_code=202)
+@router.post("/v1/repos/{owner}/{repo}/sync", status_code=202, responses=documented(422, 503))
 async def start_sync(owner: str, repo: str, request: Request) -> JSONResponse:
     """Start a sync, or join the one that runs. The reply comes at once; the job runs in the background.
 
@@ -48,7 +48,7 @@ async def start_sync(owner: str, repo: str, request: Request) -> JSONResponse:
     return JSONResponse(state_body(state), status_code=202)
 
 
-@router.get("/v1/repos/{owner}/{repo}/sync")
+@router.get("/v1/repos/{owner}/{repo}/sync", responses=documented(404, 422))
 async def read_sync(owner: str, repo: str, request: Request) -> dict[str, Any]:
     name = repo_name(owner, repo)
     state = await request.app.state.store.read_sync_state(str(name))
