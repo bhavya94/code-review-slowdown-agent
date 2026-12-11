@@ -470,6 +470,44 @@ Its Brier score is 0.265 [0.239, 0.288]. A constant forecast at the tuning share
 and lower is better. So, held out, the table did worse than one fixed share for every report. With about 40 runs a set,
 every interval is wide.
 
+### The detector bake-off
+
+**The question.** At the same false-flag rate, does a simpler method find more planted slowdowns than the robust
+score? `uv run review-health bench bakeoff` measures it with no model, on layer 1's cases and untouched periods.
+
+Each method reads the same input: the period's wait, and the waits of its 8 baseline periods. The robust score is the
+product's method. The other five are classic methods, and the table names them. "Beyond the range" is the distance past
+the baseline's highest wait, in units of its range. One rule sets every threshold, on the tuning repositories only. It
+takes the threshold that flags the most planted slowdowns, among those that flag 5% of untouched periods or fewer. The
+first row keeps the product's own threshold, 5.0. Each share has a 90% Wilson interval. Output of 2026-12-11:
+
+| Method | Threshold | Tuning recall | Tuning false flags | Held out 1.5× | Held out 2× | Held out 3× | Held-out false flags |
+|---|---|---|---|---|---|---|---|
+| Robust score, the product's 5.0 | 5.00 | 9 of 75 [0.07, 0.20] | 5 of 48 [0.05, 0.20] | 3 of 38 [0.03, 0.18] | 6 of 38 [0.08, 0.28] | 18 of 38 [0.35, 0.60] | 1 of 48 [0.00, 0.09] |
+| Robust score | 12.74 | 2 of 75 [0.01, 0.08] | 1 of 48 [0.00, 0.09] | 0 of 38 [0.00, 0.07] | 0 of 38 [0.00, 0.07] | 2 of 38 [0.02, 0.15] | 0 of 48 [0.00, 0.05] |
+| Robust score, no floors | 12.74 | 2 of 75 [0.01, 0.08] | 1 of 48 [0.00, 0.09] | 0 of 38 [0.00, 0.07] | 0 of 38 [0.00, 0.07] | 2 of 38 [0.02, 0.15] | 0 of 48 [0.00, 0.05] |
+| Z-score | 10.07 | 0 of 75 [0.00, 0.03] | 1 of 48 [0.00, 0.09] | 1 of 38 [0.01, 0.11] | 1 of 38 [0.01, 0.11] | 3 of 38 [0.03, 0.18] | 0 of 48 [0.00, 0.05] |
+| Tukey fence | 7.45 | 1 of 75 [0.00, 0.06] | 2 of 48 [0.01, 0.12] | 1 of 38 [0.01, 0.11] | 1 of 38 [0.01, 0.11] | 4 of 38 [0.05, 0.21] | 0 of 48 [0.00, 0.05] |
+| Fold change | 7.93 | 4 of 75 [0.02, 0.11] | 2 of 48 [0.01, 0.12] | 0 of 38 [0.00, 0.07] | 1 of 38 [0.01, 0.11] | 1 of 38 [0.01, 0.11] | 0 of 48 [0.00, 0.05] |
+| Beyond the range | 2.89 | 0 of 75 [0.00, 0.03] | 1 of 48 [0.00, 0.09] | 1 of 38 [0.01, 0.11] | 1 of 38 [0.01, 0.11] | 3 of 38 [0.03, 0.18] | 0 of 48 [0.00, 0.05] |
+
+A second view is optimistic, so it stays apart. It tunes each threshold on the held-out set itself, to 1 false flag:
+
+| Method | Threshold | Held out 1.5× | Held out 2× | Held out 3× | Held-out false flags |
+|---|---|---|---|---|---|
+| Robust score | 5.25 | 3 of 38 [0.03, 0.18] | 6 of 38 [0.08, 0.28] | 18 of 38 [0.35, 0.60] | 0 of 48 [0.00, 0.05] |
+| Robust score, no floors | 5.25 | 3 of 38 [0.03, 0.18] | 6 of 38 [0.08, 0.28] | 18 of 38 [0.35, 0.60] | 0 of 48 [0.00, 0.05] |
+| Z-score | 3.44 | 6 of 38 [0.08, 0.28] | 12 of 38 [0.21, 0.45] | 21 of 38 [0.42, 0.68] | 1 of 48 [0.00, 0.09] |
+| Tukey fence | 2.48 | 4 of 38 [0.05, 0.21] | 13 of 38 [0.23, 0.48] | 22 of 38 [0.45, 0.70] | 1 of 48 [0.00, 0.09] |
+| Fold change | 2.72 | 3 of 38 [0.03, 0.18] | 8 of 38 [0.12, 0.34] | 18 of 38 [0.35, 0.60] | 1 of 48 [0.00, 0.09] |
+| Beyond the range | 0.74 | 4 of 38 [0.05, 0.21] | 10 of 38 [0.16, 0.39] | 20 of 38 [0.40, 0.65] | 1 of 48 [0.00, 0.09] |
+
+**What it means.** On the tuning repositories, no useful threshold meets the 5% limit. Three of their untouched periods
+hold real waits 7 to 12 times the usual level. The limit lets at most 2 of 48 be flagged, so each threshold sits high
+and misses almost every planted slowdown. Tuned on the held-out set, the z-score and the Tukey fence flag a few more
+slowdowns than the robust score. But each such difference is inside the 90% intervals, so this bake-off gives no reason
+to change the product. The held-out set was already used once, for the first results, so this is its second use.
+
 ### What is not measured
 
 - `more_prs_arrived`, `mix_shifted` and `team_did_less_overall` have no plant.
@@ -483,11 +521,13 @@ make bench    # every score of both sets as one table: no token, no key, no netw
 make gate     # each score against bench/baseline.json; exits 1 when one is worse by more than 0.02
 uv run review-health bench score --set held-out   # one set in full, with the cause table and the confidence check
 uv run review-health bench evals                  # write config/evals.json, the held-out figures of GET /v1/evals
+uv run review-health bench bakeoff                # the detector bake-off; writes bench/bakeoff.json, about 20 s
 ```
 
 `GET /v1/evals` replies the figures that the page's Evals tab shows, each as text such as `18 of 38`. They come from
 `config/evals.json`, which `bench evals` writes with the bench's own code. The service computes nothing for it. A test
-checks the file against the stored runs and against `bench/baseline.json`.
+checks the file against the stored runs and against `bench/baseline.json`. The reply's `bakeoff` part comes from
+`bench/bakeoff.json` in the same way.
 
 To build the bench again, run these in order:
 
