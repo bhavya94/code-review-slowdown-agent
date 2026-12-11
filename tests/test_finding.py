@@ -31,7 +31,21 @@ def test_a_wide_baseline_uses_its_spread() -> None:
     baseline = [hours(value) for value in (10, 12, 14, 16, 18, 20, 22, 24)]
     # Center 17. Deviations 7, 5, 3, 1, 1, 3, 5, 7 have median 4, so the spread is 1.4826 x 4 = 5.9304.
     assert judge(hours(40.0), baseline, RULES).score == pytest.approx(23 / 5.9304, abs=1e-4)  # 3.878: unusual
-    assert judge(hours(35.0), baseline, RULES).status == "usual"  # 18 / 5.9304 = 3.035
+    assert judge(hours(35.0), baseline, RULES).status == "borderline"  # 18 / 5.9304 = 3.035
+
+
+def test_a_score_between_the_watch_level_and_the_threshold_is_borderline() -> None:
+    baseline = [hours(value) for value in (10, 12, 14, 16, 18, 20, 22, 24)]  # center 17, spread 5.9304
+    # The watch level is 2.0 and the threshold 3.5. Either way counts: the score's size decides.
+    statuses = {value: judge(hours(value), baseline, RULES).status for value in (28.0, 29.0, 37.0, 38.0, 5.0)}
+    # 11 / 5.9304 = 1.85; 12 / 5.9304 = 2.02; 20 / 5.9304 = 3.37; 21 / 5.9304 = 3.54; -12 / 5.9304 = -2.02.
+    assert statuses == {28.0: "usual", 29.0: "borderline", 37.0: "borderline", 38.0: "unusual", 5.0: "borderline"}
+
+
+def test_the_center_is_rounded_like_a_fact() -> None:
+    # The median of eight values of 7/3 is 2.3333333333333335; a fact's value keeps 4 places, so the center does too.
+    assert judge(hours(10.0), [hours(7 / 3)] * 8, RULES).center == 2.3333
+    assert judge(hours(None, n=0), [hours(7 / 3)] * 8, RULES).center == 2.3333
 
 
 def test_too_few_items_or_too_few_baseline_values_give_too_few() -> None:
@@ -77,3 +91,4 @@ async def test_a_period_outside_the_sync_is_not_covered(store: Store, nine_weeks
         await FindingService(synced, RULES).finding(REPO, Period(date(2026, 11, 16), date(2026, 11, 23)))
     await synced.close()
     assert caught.value.synced_through == SYNCED_THROUGH  # the period ends after the sync
+    assert "from 2026-09-14T00:00:00Z to 2026-11-20T00:00:00Z" in str(caught.value)  # the stored form, as in details

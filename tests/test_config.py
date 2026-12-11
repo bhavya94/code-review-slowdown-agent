@@ -24,7 +24,8 @@ def test_rules_come_from_the_toml_file(tmp_path: Path) -> None:
     config.write_text(
         '[bots]\nextra_logins = ["Release-Train"]\n[paths]\ntest = "^tests/"\ndocs = "^docs/"\n'
         '[store]\ndatabase = "/srv/review-health/review_health.db"\n[sync]\nhistory_days = 120\n'
-        "[detector]\nthreshold = 4.0\nrelative_floor = 0.2\nmin_n = 8\n[detector.absolute_floors]\nhours = 2.0\n"
+        "[detector]\nthreshold = 4.0\nwatch = 2.5\nrelative_floor = 0.2\nmin_n = 8\n"
+        "[detector.absolute_floors]\nhours = 2.0\n"
     )
     settings = Settings.load({}, config)
     assert settings.bot_logins == {"release-train"}
@@ -36,6 +37,7 @@ def test_rules_come_from_the_toml_file(tmp_path: Path) -> None:
         8,
         {"hours": 2.0},
     )
+    assert settings.detector.watch == 2.5
 
 
 def test_bundled_patterns_sort_real_paths() -> None:

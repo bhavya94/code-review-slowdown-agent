@@ -105,7 +105,8 @@ class FindingService:
         if state is None or state.synced_through is None or state.covered_from is None:
             raise NotCovered(f"{repo} has no finished sync. POST to its sync path first.", None, None)
         if state.covered_from > first.start_at or last.end_at > state.synced_through:
-            message = f"The store covers {repo} from {state.covered_from} to {state.synced_through}; the request "
+            covered = f"from {to_text(state.covered_from)} to {to_text(state.synced_through)}"
+            message = f"The store covers {repo} {covered}; the request "
             raise NotCovered(message + f"needs {first.start} to {last.end}.", state.covered_from, state.synced_through)
         prs = await self._store.read_pull_requests(repo, first.start_at, last.end_at)
         earliest = min([first.start_at, *(pr.created_at for pr in prs)])
