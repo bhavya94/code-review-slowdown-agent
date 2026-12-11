@@ -69,25 +69,33 @@ def _hours(start: datetime | None, end: datetime | None) -> float | None:
     return round(hours(start, end), 2) if start and end else None
 
 
+def judge_period(
+    repo: str, period: Period, records: Records, synced_through: datetime, rules: DetectorRules
+) -> Finding:
+    """The finding from records already read: each signal judged against its baseline. Pure, so the bench can judge
+    planted records with the same code."""
+    baseline = period.baseline()
+    entries = []
+    for name, signal in SIGNALS.items():
+        reading, past = signal(period, records), [signal(earlier, records) for earlier in baseline]
+        verdict = judge(reading, past, rules)
+        facts = [fact(name, earlier, value) for earlier, value in zip(baseline, past, strict=True)]
+        entries.append(SignalFinding(name, fact(name, period, reading), facts, verdict.center, verdict.score,
+                                     verdict.status, verdict.direction))  # fmt: skip
+    unusual = [entry for entry in entries if entry.status == "unusual"]
+    headline = max(unusual, key=lambda entry: abs(entry.score or 0)).signal if unusual else None
+    return Finding(repo, str(period), [str(earlier) for earlier in baseline], to_text(synced_through), entries,
+                   caveats(period, records), headline)  # fmt: skip
+
+
 class FindingService:
     def __init__(self, store: Store, rules: DetectorRules) -> None:
         self._store = store
         self._rules = rules
 
     async def finding(self, repo: str, period: Period) -> Finding:
-        baseline = period.baseline()
-        records, synced_through = await self.records(repo, baseline[0], period)
-        entries = []
-        for name, signal in SIGNALS.items():
-            reading, past = signal(period, records), [signal(earlier, records) for earlier in baseline]
-            verdict = judge(reading, past, self._rules)
-            facts = [fact(name, earlier, value) for earlier, value in zip(baseline, past, strict=True)]
-            entries.append(SignalFinding(name, fact(name, period, reading), facts, verdict.center, verdict.score,
-                                         verdict.status, verdict.direction))  # fmt: skip
-        unusual = [entry for entry in entries if entry.status == "unusual"]
-        headline = max(unusual, key=lambda entry: abs(entry.score or 0)).signal if unusual else None
-        return Finding(repo, str(period), [str(earlier) for earlier in baseline], to_text(synced_through), entries,
-                       caveats(period, records), headline)  # fmt: skip
+        records, synced_through = await self.records(repo, period.baseline()[0], period)
+        return judge_period(repo, period, records, synced_through, self._rules)
 
     async def breakdown(self, repo: str, period: Period, signal: str, split: str) -> list[JudgedFact]:
         """`signal` cut by `split`: per group, its judged fact and its judged share. See `breakdown.py`."""
