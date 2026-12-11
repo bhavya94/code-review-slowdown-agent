@@ -427,8 +427,8 @@ Another: GET /v1/repos/astral%20sh/uv/review-health?from=2026-11-10&amp;to=2026-
   <li>An unexpected error hides its text. A bad input names its field without echoing its value.</li>
 </ul>
 
-<p>A second POST of the same period returns the stored run. It makes no GitHub call and no model call. On the demo, the
-README measured that reply at 0.12 s.</p></template>
+<p>A second POST of the same period returns the stored run, once a model wrote its report and the checker passed it.
+It makes no GitHub call and no model call. A run that ended in a template starts again.</p></template>
 <template id="deep-tools"><h4>The four tools and the ledger</h4><table>
   <tr><th>tool</th><th>what it returns</th></tr>
   <tr><td><code>signal_history</code></td><td>One signal over the 8 baseline periods and this one, as judged facts.</td></tr>
