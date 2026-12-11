@@ -1,5 +1,6 @@
 import ast
 import re
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -21,6 +22,13 @@ def test_each_package_that_the_source_imports_is_a_declared_dependency() -> None
                 imported.add(node.module.split(".")[0])
     declared = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["dependencies"]
     assert imported - set(sys.stdlib_module_names) - {"review_health"} == {re.split("[<>=]", d)[0] for d in declared}
+
+
+def test_no_tracked_file_holds_a_string_that_the_readme_secret_scan_matches() -> None:
+    pattern = re.search(r"^P='(.+)'$", (ROOT / "README.md").read_text(), re.MULTILINE)
+    assert pattern is not None
+    found = subprocess.run(["git", "grep", "--text", "-c", "-E", pattern[1]], cwd=ROOT, capture_output=True, text=True)
+    assert (found.returncode, found.stdout) == (1, "")  # git grep exits with 1 when no line matches
 
 
 def test_token_comes_from_the_environment_and_stays_hidden() -> None:
