@@ -10,6 +10,7 @@ from review_health.agent.template import template_report
 from review_health.agent.tools import SPECS
 from review_health.config import Settings
 from review_health.finding.service import Finding, FindingService
+from review_health.signals.definitions import SIGNALS
 from review_health.signals.periods import Period
 from review_health.store.store import Store
 
@@ -27,12 +28,14 @@ async def nine_weeks_finding(db: Path) -> Finding:
 def test_the_prompt_version_changes_with_the_prompt() -> None:
     # An investigation is unique on its prompt version. A new prompt with an old version would return old reports.
     digest = hashlib.sha256(PROMPT.encode()).hexdigest()[:12]
-    assert (PROMPT_VERSION, digest) == ("3", "1746d703b727"), "Change PROMPT_VERSION, then pin the new digest here."
+    assert (PROMPT_VERSION, digest) == ("4", "586ede6f5e50"), "Change PROMPT_VERSION, then pin the new digest here."
 
 
-def test_the_prompt_names_every_cause_and_every_tool_that_code_knows() -> None:
+def test_the_prompt_names_every_cause_every_tool_and_every_signal_that_code_knows() -> None:
     assert [cause for cause in CAUSES if f"`{cause}`" not in PROMPT] == []
     assert [spec.name for spec in SPECS if f"`{spec.name}`" not in PROMPT] == []
+    signals = PROMPT.split("## Signals")[1].split("## Tools")[0]  # version 4: what each signal counts
+    assert [signal for signal in SIGNALS if f"`{signal}`" not in signals] == []
 
 
 async def test_the_first_message_gives_the_finding_as_judged_facts(nine_weeks_db: Path) -> None:

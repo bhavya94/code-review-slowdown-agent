@@ -53,7 +53,7 @@ async def test_a_post_runs_the_model_and_saves_a_report_with_rendered_numbers(ni
         started = await client.post(START, params=WEEK)
         assert started.status_code == 202 and started.json()["status"] == "running"
         done = await finished(client, started.json()["id"])
-    assert (done["status"], done["model"], done["prompt_version"]) == ("done", "claude-opus-5-5", "3")
+    assert (done["status"], done["model"], done["prompt_version"]) == ("done", "claude-opus-5-5", "4")
     assert done["report"]["rendered"]["summary"] == ("The median wait for a first review rose to 49 hours. Arrivals "
                                                      "held steady.")  # fmt: skip
     assert [(step["kind"], step["tool"]) for step in done["steps"]] == [

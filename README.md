@@ -155,6 +155,9 @@ The POST replies 202 for a new run, or 200 with the stored investigation when th
 repository, period, sync, model and prompt version. A failed or interrupted run starts again. With no key, the run
 saves the template report under the model `none`, and costs nothing.
 
+One cache breakpoint sits on the system prompt. It caches the tools and the system prompt, the part that every run
+shares. The conversation after it is not cached, because a run of two or three turns never reads it back.
+
 ### What a run costs
 
 On 2026-12-08, three fresh runs on `astral-sh/uv`, 2026-11-10 to 2026-11-24, with prompt version 3:
