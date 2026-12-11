@@ -21,6 +21,7 @@ from review_health.bench.detection import MOST_FLAGS, DetectorScores, choose, fl
 from review_health.bench.detection import scores as detector_scores
 from review_health.bench.history import History
 from review_health.bench.runner import ALL_CASES, Runner, agreement, draw, latest, read_runs
+from review_health.bench.scores import PLANTED, AgentScores, scores
 from review_health.bench.snapshot import Snapshot
 from review_health.config import Settings
 from review_health.finding.service import FindingService, NotCovered
@@ -283,9 +284,10 @@ async def _score(settings: Settings, name: str) -> int:
     try:
         periods = await untouched(history, config, repos, rules)
         layer1 = await detector_scores(history, periods, [case for case in listed if case.plant == "slowdown"], rules)
-        layer2 = support.scores(await support.judge(history, listed, rules))
+        results = await support.judge(history, listed, rules)
     finally:
         await history.close()
+    layer2 = support.scores(results)
     print(f"The {name} set: {', '.join(repos)}. {len(listed)} cases; {len(periods)} untouched periods.")
     print(
         "Each share has its count and a 90% bootstrap interval over cases. Cases of one repository are not independent."
@@ -299,7 +301,29 @@ async def _score(settings: Settings, name: str) -> int:
         others = ", ".join(f"{cause} {count}" for cause, count in row.others.most_common())
         cells = (row.supportable, row.ambiguous, row.restraint)
         print(f"{row.plant:<16}{row.cases:>6}{row.judged:>7}  " + "".join(f"{str(c):<26}" for c in cells) + others)
+    by_id = {case.id: case for case in listed}
+    detected = [result.flagged for result in results if result.case.plant in PLANTED]
+    runs = [run for run in read_runs(config.root / "runs.jsonl") if run["case"] in by_id]
+    for model, version in dict.fromkeys((run["model"], run["prompt_version"]) for run in runs):
+        repeats = {k: latest(runs, model, version, k) for k in (1, 2, 3)}
+        _agent_table(model, version, scores(by_id, repeats, detected))
     return 0
+
+
+def _agent_table(model: str, version: str, found: AgentScores) -> None:
+    print(f"\nLayer 3, the agent: {model}, prompt version {version}, {found.runs} runs.")
+    rows = [("cause match, flagged planted-cause cases", found.cause_match),
+            ("restraint: slowdown, none, shrunk sample", found.restraint),
+            ("end to end: flagged, then named", found.end_to_end), ("first report passed the checker", found.first_try),
+            ("same cause in three runs", found.agreement)]  # fmt: skip
+    for label, value in rows:
+        print(f"  {label:<44}{value}")
+    print(f"  {'ended as a template, by reason':<44}{dict(found.templates) or 'none'}")
+    print("  per run, median and 90th percentile: " + ", ".join(
+        f"{name} {middle:.3g} / {top:.3g}" for name, (middle, top) in found.spent.items()))  # fmt: skip
+    print("  planted cause -> named cause: runs")
+    for (planted, named), count in sorted(found.confusion.items()):
+        print(f"    {planted:<28}-> {named:<28}{count}")
 
 
 async def _run(settings: Settings, name: str, budget: float, model_id: str | None, repeat: int) -> int:
