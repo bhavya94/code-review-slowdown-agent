@@ -767,6 +767,24 @@ def _confidence(settings: Settings) -> int:
     return 0
 
 
+def _three_way_plan(model: str, arms: list[str], cases_chosen: int, todo: Sequence[tuple[Any, str]], limit: int | None,
+                    budget: float, ceiling: float) -> None:  # fmt: skip
+    """Print what the paid command is about to do, and what it should cost at the cost of the stored runs."""
+    stored = [run for run in read_runs(three_way.RUNS) if (run["model"], run["prompt_version"]) == (
+        model, PROMPT_VERSION)]  # fmt: skip
+    print(f"Plan: {model}, prompt version {PROMPT_VERSION}, arms {', '.join(arms)}, on the {cases_chosen} "
+          f"{three_way.SET} cases with a stored loop run of it. {len(todo)} runs to do now"
+          + (f", on the first {limit} cases that miss one." if limit else "."))  # fmt: skip
+    for name in arms:
+        costs = [run["run"]["cost_usd"] for run in stored if run["arm"] == name]
+        left, mean = sum(each == name for _, each in todo), sum(costs) / max(len(costs), 1)
+        estimate = (f"about ${left * mean:.2f}, at the measured ${mean:.4f} a run over {len(costs)} runs"
+                    if costs else "not measured yet")  # fmt: skip
+        print(f"  {name}: {left} to run; cost {estimate}.")
+    print(f"Budget ${budget:.2f}, for the runs and then the grades: a run starts only while what is spent, plus "
+          f"${ceiling:.2f}, stays within it.")  # fmt: skip
+
+
 async def _three_way_run(settings: Settings, budget: float, model_id: str | None, arm: str | None,
                          limit: int | None) -> int:  # fmt: skip
     """The paid one-call arms on the held-out cases whose loop run of the model is stored, then the judge's grades of
@@ -787,19 +805,7 @@ async def _three_way_run(settings: Settings, budget: float, model_id: str | None
     try:
         runner = three_way.ArmRunner(history, model, rules, budget)
         todo = runner.todo(chosen, arms, limit)
-        stored = [run for run in read_runs(three_way.RUNS) if (run["model"], run["prompt_version"]) == (
-            rules.model, PROMPT_VERSION)]  # fmt: skip
-        print(f"Plan: {rules.model}, prompt version {PROMPT_VERSION}, arms {', '.join(arms)}, on the {len(chosen)} "
-              f"{three_way.SET} cases with a stored loop run of it. {len(todo)} runs to do now"
-              + (f", on the first {limit} cases that miss one." if limit else "."))  # fmt: skip
-        for name in arms:
-            costs = [run["run"]["cost_usd"] for run in stored if run["arm"] == name]
-            left, mean = sum(each == name for _, each in todo), sum(costs) / max(len(costs), 1)
-            estimate = (f"about ${left * mean:.2f}, at the measured ${mean:.4f} a run over {len(costs)} runs"
-                        if costs else "not measured yet")  # fmt: skip
-            print(f"  {name}: {left} to run; cost {estimate}.")
-        print(f"Budget ${budget:.2f}, for the runs and then the grades: a run starts only while what is spent, plus "
-              f"${runner.ceiling:.2f}, stays within it.")  # fmt: skip
+        _three_way_plan(rules.model, arms, len(chosen), todo, limit, budget, runner.ceiling)
         saved = await runner.run(todo)
         for one in saved:
             record, case = one["run"], next(case for case in chosen if case.id == one["case"])
