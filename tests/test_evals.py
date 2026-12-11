@@ -60,6 +60,8 @@ async def test_the_reply_writes_every_figure_as_text_and_marks_the_judge_and_the
                                 "first_try": "29 of 37", "cost": "$0.124", "seconds": "25.9 s"}  # fmt: skip
     assert [row["model"] for row in body["agent"]] == ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
     assert body["runs"] == {"count": "161", "cost": "$13.97"}
+    assert body["weak"] == ["The detector misses 20 of 38 planted slowdowns of 3 times.",
+                            "The confidence figure did no better than one fixed number."]  # fmt: skip
 
 
 def test_with_no_file_there_is_nothing_to_show(tmp_path: Path) -> None:

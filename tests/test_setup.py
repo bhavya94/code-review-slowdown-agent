@@ -45,16 +45,18 @@ async def test_setup_says_what_is_set_as_booleans_and_never_a_secret(tmp_path: P
         unset = await client.get("/v1/setup")
     async with service(tmp_path / "b.db", {"GITHUB_TOKEN": TOKEN, "ANTHROPIC_API_KEY": KEY}) as client:
         both = await client.get("/v1/setup")
-    assert unset.json() == {"github_token": False, "model_key": False, "bundled": BUNDLED}
-    assert both.json() == {"github_token": True, "model_key": True, "bundled": BUNDLED}
+    assert unset.json() == {"github_token": False, "model_key": False, "bundled": BUNDLED, "stored": []}
+    assert both.json() == {"github_token": True, "model_key": True, "bundled": BUNDLED, "stored": []}
     assert [secret for secret in (TOKEN, KEY, "ghp_", "sk-ant") if secret in both.text] == []
 
 
 async def test_with_no_token_a_bundled_repository_loads_its_snapshot_once_and_ends_done(tmp_path: Path) -> None:
     database = tmp_path / "review_health.db"
     async with service(database, {}) as client:
+        before = (await client.get("/v1/setup")).json()["stored"]
         first, second = await asyncio.gather(*(client.post("/v1/repos/pydantic/pydantic/sync") for _ in range(2)))
         state = await client.get("/v1/repos/pydantic/pydantic/sync")
+        after = (await client.get("/v1/setup")).json()["stored"]
         period = {"from": "2026-11-09", "to": "2026-11-23"}
         finding = await client.get("/v1/repos/pydantic/pydantic/review-health", params=period)
     once = await counts(database, "pydantic/pydantic")
@@ -63,6 +65,7 @@ async def test_with_no_token_a_bundled_repository_loads_its_snapshot_once_and_en
     assert [reply.status_code for reply in (first, second, third)] == [202, 202, 202]
     assert first.json() == second.json() == third.json() == state.json()
     assert (state.json()["status"], state.json()["synced_through"]) == ("done", "2026-12-09T16:00:44Z")
+    assert (before, after) == ([], ["pydantic/pydantic"])  # the page reads a stored repository at once
     assert finding.status_code == 200 and len(finding.json()["signals"]) == 13
     assert once == await counts(database, "pydantic/pydantic") and min(once) > 0
 

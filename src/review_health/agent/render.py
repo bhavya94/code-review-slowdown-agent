@@ -19,6 +19,11 @@ def shown(value: float | None, unit: str) -> str:
     return f"{value:.2f}".rstrip("0").rstrip(".") + UNITS.get(unit, f" {unit}")
 
 
+def thousands(count: int) -> str:
+    """A count of records or tokens as a reader sees it: 5,187."""
+    return f"{count:,}"
+
+
 def shown_strings(fact: Fact) -> dict[str, str]:
     """What each placeholder kind of `fact` becomes: `fact` and `n` always, `center` and `score` when it has them."""
     strings = {"fact": shown(fact.value, fact.unit), "n": shown(fact.n, "count")}

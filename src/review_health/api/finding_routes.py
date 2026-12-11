@@ -9,14 +9,14 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request
 
-from review_health.agent.render import shown, shown_strings
+from review_health.agent.render import shown, shown_strings, thousands
 from review_health.agent.tools import judged_signal
 from review_health.api.errors import ApiError
 from review_health.api.sync_routes import repo_name
 from review_health.finding.service import Finding, NotCovered, PullRequestRow
 from review_health.finding.suggestions import Suggestion
 from review_health.signals.periods import Period
-from review_health.store.records import to_text
+from review_health.store.records import PullRequest, Review, to_text
 
 router = APIRouter()
 From = Annotated[date, Query(alias="from", description="The first day of the period, a UTC date.")]
@@ -37,13 +37,20 @@ def not_covered(gap: NotCovered) -> ApiError:
 
 @router.get("/v1/repos/{owner}/{repo}/review-health")
 async def review_health(owner: str, repo: str, start: From, end: To, request: Request) -> dict[str, Any]:
-    """The 13 signals for the period, each judged against its 8 baseline periods."""
+    """The 13 signals for the period, each judged against its 8 baseline periods. `shown` holds, as text, the
+    caveats, how many signals are unusual, and how many pull requests and reviews the store holds for the repository."""
     name, period = repo_name(owner, repo), period_of(start, end)
     try:
         finding: Finding = await request.app.state.findings.finding(str(name), period)
     except NotCovered as gap:
         raise not_covered(gap) from gap
+    store = request.app.state.store
     body = asdict(finding)
+    body["shown"] = {key: shown(value, "count") for key, value in finding.caveats.items()} | {
+        "unusual": shown(sum(entry.status == "unusual" for entry in finding.signals), "count"),
+        "pull_requests": thousands(await store.count(PullRequest, str(name))),
+        "reviews": thousands(await store.count(Review, str(name))),
+    }
     for entry, signal in zip(body["signals"], finding.signals, strict=True):
         entry["shown"] = shown_strings(judged_signal(signal))  # fact and n, and center and score when it has them
         for past, fact in zip(entry["baseline"], signal.baseline, strict=True):
