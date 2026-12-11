@@ -1,9 +1,26 @@
+import ast
+import re
+import sys
+import tomllib
 from pathlib import Path
 
 from review_health.config import Price, Settings
 
 TOKEN = "fake-token-for-tests"
 KEY = "fake-model-key-for-tests"
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_each_package_that_the_source_imports_is_a_declared_dependency() -> None:
+    imported = set()
+    for path in (ROOT / "src").rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Import):
+                imported |= {alias.name.split(".")[0] for alias in node.names}
+            elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                imported.add(node.module.split(".")[0])
+    declared = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["dependencies"]
+    assert imported - set(sys.stdlib_module_names) - {"review_health"} == {re.split("[<>=]", d)[0] for d in declared}
 
 
 def test_token_comes_from_the_environment_and_stays_hidden() -> None:
