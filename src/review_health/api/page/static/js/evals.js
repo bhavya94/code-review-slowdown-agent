@@ -1,11 +1,43 @@
-// The Evals tab: the detector's dots, the three-model table and the stored runs, from GET /v1/evals. The judge's
-// rubric and the three arms of the three-way test are fixed text; their results are pending while the reply says so.
+// The Evals tab: the detector's dots, the three-model table, the judge and the stored runs, from GET /v1/evals.
+// Every figure is the reply's own text. The rubric's short names, the kinds of break and the three arms of the
+// three-way test are fixed text; a part with no data yet says "pending".
 
 import { el } from "./dom.js";
 
-const RUBRIC = ["Every claim rests on a cited fact.", "The cause follows from the evidence, and is not just stated.", "The report says what it does not know.",
-  "Each action follows from the finding.", "A busy reader gets the point in the first two sentences."];
+const RUBRIC = [["grounded", "every claim rests on a cited fact"], ["reasoned", "the cause is argued from the evidence"], ["calibrated", "no more certainty than the evidence gives"],
+  ["actionable", "each action follows from the finding"], ["clear", "the first two sentences say what changed"]];
+const BREAKS = { unsupported_claim: "A claim with no fact behind it", wrong_cause: "A wrong cause swapped in", certain_wording: "Hedges turned into certainty",
+  generic_actions: "Generic advice as the actions", first_sentences_moved: "The first two sentences moved to the end" };
 const ARMS = ["The agent with tools, as today", "One model call with every fact", "One model call with the unusual facts only"];
+const WRITERS = { "claude-opus-5-5": "Opus", "claude-sonnet-5-5": "Sonnet", "claude-haiku-5-5": "Haiku" };
+const name = (line) => line[0].toUpperCase() + line.slice(1);
+const pendingBox = (text) => el("div", { class: "pending" }, el("b", { text: "pending" }), text);
+const table = (heads, rows) => el("table", {}, el("tr", {}, heads.map((h) => el("th", { text: h }))), rows.map((row) => el("tr", {}, row.map((v) => el("td", { text: v })))));
+
+/** The judge's tile: its rubric, the three tests of the judge itself, and what it found in the real reports. */
+function judge(J) {
+  const head = [el("span", { class: "label", text: J.model ? `The judge · ${J.model}, on a rubric of five lines` : "The judge" }), el("h3", { text: "Is the explanation any good?" })];
+  if (J.status === "pending") {
+    return el("div", { class: "tile e12" }, head, pendingBox("A second model grades each report on a rubric. I test the judge first, on reports broken on purpose and on a person's labels. Its scores go here."));
+  }
+  const writers = Object.keys(J.pass);
+  const again = J.self_agreement.status === "pending" ? pendingBox("The same reports, graded twice.")
+    : table(["Line", "Same grade twice"], Object.entries(J.self_agreement).map(([line, same]) => [name(line), same]));
+  const person = J.human.status === "pending" ? pendingBox("A person grades 30 blind reports with the same rubric. Cohen's kappa for each line goes here.")
+    : table(["Line", "Kappa", "Person against judge"], Object.entries(J.human).map(([line, row]) => [name(line), row.kappa, row.note || row.table]));
+  return el("div", { class: "tile e12" }, head,
+    el("p", { class: "jlede", text: "A cause label is not enough, the wording is what a reader acts on. So a second model (the \"judge\") grades every report on five lines, each pass or fail. A judge is one more model that can be wrong, hence I test it before I trust it." }),
+    el("div", { class: "rubrow" }, RUBRIC.map(([line, means]) => el("div", {}, el("b", { text: name(line) }), means))),
+    el("div", { class: "jgrid" },
+      el("div", {}, el("h4", { text: "1 · Does it catch a report I broke?" }),
+        table(["The break I made", "Line", "Caught", "Before the break"], Object.entries(J.catch).map(([kind, row]) => [BREAKS[kind] || kind, name(row.line), row.caught, row.failed_unbroken])),
+        el("p", { class: "jfine", text: "\"Before the break\" is how many of the same reports failed that line while they were still good. Where that is high, a catch proves little." })),
+      el("div", {}, el("h4", { text: "What it says about the real reports" }),
+        table(["Passes", ...writers.map((w) => WRITERS[w] || w)], RUBRIC.map(([line]) => [name(line), ...writers.map((w) => J.pass[w][line])])),
+        el("p", { class: "jfine", text: "The first reports of every stored run, by the model that wrote them." })),
+      el("div", {}, el("h4", { text: "2 · Does it agree with itself?" }), again),
+      el("div", {}, el("h4", { text: "3 · Does it agree with a person?" }), person)));
+}
 
 /** Builds the tab into `host` from the evals reply `E`, or says why there is none. */
 export function evals(host, E, problem) {
@@ -13,19 +45,16 @@ export function evals(host, E, problem) {
   const dots = (hit, all, cls) => el("div", { class: "dots" }, Array.from({ length: all }, (_, i) => el("i", { class: i < hit ? cls : "" })));
   // The dots are a picture of the reply's own "18 of 38": the page counts them out, and writes the reply's text.
   const [hit, all] = E.detector.flagged.split(" of ").map(Number), [bad, quiet] = E.detector.false_flags.split(" of ").map(Number);
-  const pending = (status, text) => status === "pending" ? el("div", { class: "pending" }, el("b", { text: "pending" }), text) : null;
   host.append(el("div", { class: "egrid" },
     el("div", { class: "tile e5" }, el("span", { class: "label", text: "Layer 1 · statistics, no model" }), el("h3", { text: "Does it find the slowdown?" }),
       dots(hit, all, "y"), el("p", { text: `${E.detector.flagged} planted slowdowns of 3 times were flagged.` }),
       dots(bad, quiet, "bad"), el("p", { text: `${E.detector.false_flags} quiet periods were flagged by mistake.` })),
     el("div", { class: "tile e7 bg-eval" }, el("span", { class: "label", text: "Layer 3 · the agent, on repositories it never saw" }), el("h3", { text: "Does it name the right cause?" }),
-      el("table", {}, el("tr", {}, ["Model", "Right cause", "Holds back", "First try", "Cost", "Time"].map((h) => el("th", { text: h }))),
-        E.agent.map((a) => el("tr", {}, [a.model, a.cause, a.restraint, a.first_try, a.cost, a.seconds].map((v) => el("td", { text: v })))))),
-    el("div", { class: "tile e7" }, el("span", { class: "label", text: "The judge" }), el("h3", { text: "Is the explanation any good?" }),
-      el("p", { text: "A second model will grade each report on this rubric:" }), el("ol", { class: "rub" }, RUBRIC.map((r) => el("li", { text: r }))),
-      pending(E.judge.status, "We test the judge first, on reports that we broke on purpose and on 20 human labels. Its scores go here.")),
+      table(["Model", "Right cause", "Holds back", "First try", "Cost", "Time"], E.agent.map((a) => [a.model, a.cause, a.restraint, a.first_try, a.cost, a.seconds]))),
+    judge(E.judge),
     el("div", { class: "tile e5" }, el("span", { class: "label", text: "The three-way test" }), el("h3", { text: "Does the agent loop earn its keep?" }),
-      el("ol", { class: "rub" }, ARMS.map((a) => el("li", { text: a }))), pending(E.ablation.status, "The same cases, three ways, graded by planted cause and by the judge.")),
-    el("div", { class: "tile e12 bg-hot" }, el("span", { class: "label", text: `From ${E.runs.count} stored runs · ${E.runs.cost} in all` }), el("h3", { text: "What is weak, said plainly" }),
+      el("ol", { class: "rub" }, ARMS.map((a) => el("li", { text: a }))),
+      E.ablation.status === "pending" ? pendingBox("The same cases, three ways, graded by the planted cause and by the judge.") : null),
+    el("div", { class: "tile e7 bg-hot" }, el("span", { class: "label", text: `From ${E.runs.count} stored runs · ${E.runs.cost} in all` }), el("h3", { text: "What is weak, said plainly" }),
       el("ul", { class: "weak" }, E.weak.map((w) => el("li", { text: w }))))));
 }
