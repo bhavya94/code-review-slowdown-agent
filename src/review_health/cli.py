@@ -5,7 +5,7 @@ import asyncio
 import json
 import time
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -39,8 +39,59 @@ from review_health.signals.periods import Period
 from review_health.store.store import Store
 from review_health.sync.job import SyncJob
 
+type Handler = Callable[[Settings, argparse.Namespace], int | None]
+type Commands = argparse._SubParsersAction[argparse.ArgumentParser]
+
 
 def main(argv: Sequence[str] | None = None) -> None:
+    args = _parser().parse_args(argv)
+    settings = Settings.load()
+    if args.database:
+        settings = replace(settings, database_path=args.database)
+    if args.command == "sync" and args.history_days:
+        settings = replace(settings, history_days=args.history_days)
+    logs.configure(settings.secrets())
+    code = HANDLERS[(args.command, getattr(args, "action", None))](settings, args)
+    if code is not None:
+        raise SystemExit(code)
+
+
+def _serve(settings: Settings, args: argparse.Namespace) -> None:
+    # log_config=None keeps uvicorn's records on the redacting handler.
+    uvicorn.run(create_app(settings), host=args.host, port=args.port, log_config=None)
+
+
+# One handler for each command, by (command, action). Only `serve` returns None: it does not exit on its own.
+HANDLERS: dict[tuple[str, str | None], Handler] = {
+    ("serve", None): _serve,
+    ("sync", None): lambda settings, args: asyncio.run(_sync(settings, args.repo)),
+    ("recount", None): lambda settings, args: asyncio.run(_recount(settings, args.repo, args.start, args.end)),
+    ("snapshot", "export"): lambda settings, args: asyncio.run(_snapshot(settings, "export", args.repo, args.file)),
+    ("snapshot", "load"): lambda settings, args: asyncio.run(_snapshot(settings, "load", None, args.file)),
+    ("investigation", "export"): lambda settings, args: asyncio.run(_investigation(settings, args.id, args.file)),
+    ("investigation", "load"): lambda settings, args: asyncio.run(_investigation(settings, None, args.file)),
+    ("bench", "fitness"): lambda settings, args: asyncio.run(_fitness(settings)),
+    ("bench", "cases"): lambda settings, args: asyncio.run(_cases(settings, args.name)),
+    ("bench", "tune"): lambda settings, args: asyncio.run(_tune(settings)),
+    ("bench", "score"): lambda settings, args: asyncio.run(_score(settings, args.name)),
+    ("bench", "confidence"): lambda settings, args: _confidence(settings),
+    ("bench", "table"): lambda settings, args: asyncio.run(_table(settings)),
+    ("bench", "evals"): lambda settings, args: asyncio.run(_evals(settings)),
+    ("bench", "broken"): lambda settings, args: _broken(),
+    ("bench", "gate"): lambda settings, args: asyncio.run(_gate(settings, args.update)),
+    ("bench", "run"): lambda settings, args: asyncio.run(
+        _run(settings, args.name, args.budget, args.model, args.repeat)
+    ),
+    ("bench", "judge"): lambda settings, args: asyncio.run(
+        _judge(settings, args.name, args.budget, args.repeat, args.limit)
+    ),
+    ("bench", "judge-scores"): lambda settings, args: _judge_scores(),
+    ("bench", "judge-sample"): lambda settings, args: _judge_sample(args.out),
+}
+
+
+def _parser() -> argparse.ArgumentParser:
+    """The parser of every command. `--help` lists the commands in the order that they are added here."""
     parser = argparse.ArgumentParser(prog="review-health")
     parser.add_argument("--database", type=Path, help="the SQLite file, instead of the TOML file's")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -70,6 +121,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     saved.add_argument("file", type=Path, help="the JSON file to write")
     loaded = investigations.add_parser("load", help="put an investigation file into a store that holds its repository")
     loaded.add_argument("file", type=Path, help="an investigation file")
+    _bench_parser(commands)
+    return parser
+
+
+def _bench_parser(commands: Commands) -> None:
     bench = commands.add_parser("bench", help="plant known problems in real history, and score what the service finds")
     benches = bench.add_subparsers(dest="action", required=True)
     benches.add_parser("fitness", help="count, for every bench repository, the periods with enough waits to judge")
@@ -97,52 +153,6 @@ def main(argv: Sequence[str] | None = None) -> None:
     benches.add_parser("judge-scores", help="the judge's scores from the stored grades, and against human labels")
     labelling = benches.add_parser("judge-sample", help="write the 30 reports for a person to label, and their key")
     labelling.add_argument("--out", type=Path, required=True, help="the labelling set to write, such as labels.json")
-    args = parser.parse_args(argv)
-
-    settings = Settings.load()
-    if args.database:
-        settings = replace(settings, database_path=args.database)
-    if args.command == "sync" and args.history_days:
-        settings = replace(settings, history_days=args.history_days)
-    logs.configure(settings.secrets())
-    if args.command == "serve":
-        # log_config=None keeps uvicorn's records on the redacting handler.
-        uvicorn.run(create_app(settings), host=args.host, port=args.port, log_config=None)
-    elif args.command == "sync":
-        raise SystemExit(asyncio.run(_sync(settings, args.repo)))
-    elif args.command == "recount":
-        raise SystemExit(asyncio.run(_recount(settings, args.repo, args.start, args.end)))
-    elif args.command == "bench" and args.action == "fitness":
-        raise SystemExit(asyncio.run(_fitness(settings)))
-    elif args.command == "bench" and args.action == "tune":
-        raise SystemExit(asyncio.run(_tune(settings)))
-    elif args.command == "bench" and args.action == "table":
-        raise SystemExit(asyncio.run(_table(settings)))
-    elif args.command == "bench" and args.action == "evals":
-        raise SystemExit(asyncio.run(_evals(settings)))
-    elif args.command == "bench" and args.action == "gate":
-        raise SystemExit(asyncio.run(_gate(settings, args.update)))
-    elif args.command == "bench" and args.action == "confidence":
-        raise SystemExit(_confidence(settings))
-    elif args.command == "bench" and args.action == "broken":
-        raise SystemExit(_broken())
-    elif args.command == "bench" and args.action == "judge-scores":
-        raise SystemExit(_judge_scores())
-    elif args.command == "bench" and args.action == "judge-sample":
-        raise SystemExit(_judge_sample(args.out))
-    elif args.command == "bench" and args.action == "judge":
-        raise SystemExit(asyncio.run(_judge(settings, args.name, args.budget, args.repeat, args.limit)))
-    elif args.command == "bench" and args.action == "run":
-        raise SystemExit(asyncio.run(_run(settings, args.name, args.budget, args.model, args.repeat)))
-    elif args.command == "bench" and args.action == "score":
-        raise SystemExit(asyncio.run(_score(settings, args.name)))
-    elif args.command == "bench":
-        raise SystemExit(asyncio.run(_cases(settings, args.name)))
-    elif args.command == "snapshot":
-        raise SystemExit(asyncio.run(_snapshot(settings, args.action, args.repo if args.action == "export" else None,
-                                               args.file)))  # fmt: skip
-    elif args.command == "investigation":
-        raise SystemExit(asyncio.run(_investigation(settings, args.id if args.action == "export" else None, args.file)))
 
 
 def _repo(full_name: str) -> RepoName | None:
