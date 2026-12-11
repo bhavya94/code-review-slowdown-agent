@@ -1,0 +1,242 @@
+{
+  "item_01": {
+    "set": "stored",
+    "case": "scikit-learn/2026-07-20/none/-/s1",
+    "model": "claude-sonnet-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_02": {
+    "set": "stored",
+    "case": "scikit-learn/2026-10-12/reviews_dropped/share=0.6/s1",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_03": {
+    "set": "stored",
+    "case": "scikit-learn/2026-07-20/group_slowed/split=kind,group=other,k=3.0/s1",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_04": {
+    "set": "stored",
+    "case": "scikit-learn/2026-06-22/reviews_dropped/share=0.6/s1",
+    "model": "claude-haiku-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_05": {
+    "set": "broken",
+    "case": "uv/2026-04-13/reviews_dropped/share=0.6/s1",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": "certain_wording"
+  },
+  "item_06": {
+    "set": "stored",
+    "case": "uv/2026-08-31/reviewer_out/-/s1",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_07": {
+    "set": "broken",
+    "case": "pytest/2026-09-28/sample_shrunk/keep=6/s1",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": "generic_actions"
+  },
+  "item_08": {
+    "set": "stored",
+    "case": "ruff/2026-09-28/slowdown/k=3.0/s1",
+    "model": "claude-sonnet-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_09": {
+    "set": "stored",
+    "case": "django/2026-05-11/reviews_dropped/share=0.6/s1",
+    "model": "claude-sonnet-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_10": {
+    "set": "stored",
+    "case": "ruff/2026-10-26/reviews_dropped/share=0.6/s1",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_11": {
+    "set": "broken",
+    "case": "ruff/2026-05-25/bots_took_over/share=0.7/s1",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": "first_sentences_moved"
+  },
+  "item_12": {
+    "set": "stored",
+    "case": "django/2026-04-27/none/-/s1",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_13": {
+    "set": "stored",
+    "case": "django/2026-05-11/group_slowed/split=kind,group=touches_tests,k=3.0/s1",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_14": {
+    "set": "stored",
+    "case": "django/2026-10-26/bots_took_over/share=0.7/s1",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_15": {
+    "set": "stored",
+    "case": "django/2026-08-31/sample_shrunk/keep=6/s1",
+    "model": "claude-sonnet-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_16": {
+    "set": "stored",
+    "case": "ruff/2026-05-25/bots_took_over/share=0.7/s1",
+    "model": "claude-sonnet-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_17": {
+    "set": "broken",
+    "case": "scikit-learn/2026-07-06/bots_took_over/share=0.7/s1",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": "certain_wording"
+  },
+  "item_18": {
+    "set": "broken",
+    "case": "uv/2026-05-25/sample_shrunk/keep=6/s1",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": "unsupported_claim"
+  },
+  "item_19": {
+    "set": "stored",
+    "case": "ruff/2026-08-31/group_slowed/split=kind,group=other,k=3.0/s1",
+    "model": "claude-haiku-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_20": {
+    "set": "stored",
+    "case": "ruff/2026-10-26/reviews_dropped/share=0.6/s1",
+    "model": "claude-haiku-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_21": {
+    "set": "broken",
+    "case": "scikit-learn/2026-09-28/group_slowed/split=size_band,group=s,k=3.0/s1",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": "first_sentences_moved"
+  },
+  "item_22": {
+    "set": "stored",
+    "case": "scikit-learn/2026-08-31/reviewer_out/-/s1",
+    "model": "claude-haiku-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_23": {
+    "set": "stored",
+    "case": "pydantic/2026-05-11/slowdown/k=3.0/s1",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_24": {
+    "set": "broken",
+    "case": "pytest/2026-05-25/none/-/s1",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": "unsupported_claim"
+  },
+  "item_25": {
+    "set": "broken",
+    "case": "ruff/2026-09-28/reviews_dropped/share=0.6/s1",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": "wrong_cause"
+  },
+  "item_26": {
+    "set": "stored",
+    "case": "django/2026-10-26/bots_took_over/share=0.7/s1",
+    "model": "claude-sonnet-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_27": {
+    "set": "stored",
+    "case": "scikit-learn/2026-08-17/sample_shrunk/keep=6/s1",
+    "model": "claude-haiku-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_28": {
+    "set": "broken",
+    "case": "django/2026-04-13/slowdown/k=3.0/s1",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": "generic_actions"
+  },
+  "item_29": {
+    "set": "stored",
+    "case": "ruff/2026-09-28/reviews_dropped/share=0.6/s1",
+    "model": "claude-haiku-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": null
+  },
+  "item_30": {
+    "set": "broken",
+    "case": "ruff/2026-05-25/bots_took_over/share=0.7/s1",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "repeat": 1,
+    "break": "wrong_cause"
+  }
+}

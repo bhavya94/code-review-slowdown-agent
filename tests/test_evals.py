@@ -8,8 +8,10 @@ import httpx
 
 from review_health.agent.prompt import PROMPT_VERSION
 from review_health.api.app import create_app
-from review_health.bench import cases, evals
+from review_health.bench import cases, evals, judge_scores
 from review_health.bench.config import BenchConfig
+from review_health.bench.judge import JudgeSettings
+from review_health.bench.judge_runner import read_grades
 from review_health.bench.runner import latest, read_runs
 from review_health.bench.scores import scores
 from review_health.config import Settings
@@ -44,9 +46,14 @@ def test_the_committed_figures_match_the_stored_runs_and_the_baseline_that_make_
     assert {name: hits / n for name, (hits, n) in shares.items()} == {
         name: baseline[f"held-out/{name}"] for name in shares
     }
+    # The judge's part comes from the committed grades; no labels are stored yet.
+    model, grades = JudgeSettings.load().model, read_grades()
+    first, second = judge_scores.graded(grades, model, 1), judge_scores.graded(grades, model, 2)
+    assert not judge_scores.LABELS.exists()
+    assert summary["judge"] == judge_scores.summary(model, first, second, None)
 
 
-async def test_the_reply_writes_every_figure_as_text_and_marks_the_judge_and_the_ablation_pending(
+async def test_the_reply_writes_every_figure_as_text_and_marks_what_is_missing_pending(
     tmp_path: Path,
 ) -> None:
     app = create_app(replace(Settings.load({}), database_path=tmp_path / "empty.db"))
@@ -54,7 +61,11 @@ async def test_the_reply_writes_every_figure_as_text_and_marks_the_judge_and_the
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://service") as client:
             reply = await client.get("/v1/evals")
     body = reply.json()
-    assert reply.status_code == 200 and (body["judge"], body["ablation"]) == ({"status": "pending"},) * 2
+    assert reply.status_code == 200 and body["ablation"] == {"status": "pending"}
+    assert (body["judge"]["model"], body["judge"]["human"]) == ("claude-sonnet-5-5", {"status": "pending"})
+    assert body["judge"]["catch"]["generic_actions"] == {"line": "actionable", "caught": "12 of 12",
+                                                         "failed_unbroken": "2 of 12"}  # fmt: skip
+    assert body["judge"]["self_agreement"]["reasoned"] == "31 of 40"
     assert (body["detector"]["flagged"], body["detector"]["false_flags"]) == ("18 of 38", "1 of 48")
     assert body["agent"][0] == {"model": "claude-opus-5-5", "cause": "11 of 21", "restraint": "8 of 16",
                                 "first_try": "29 of 37", "cost": "$0.124", "seconds": "25.9 s"}  # fmt: skip

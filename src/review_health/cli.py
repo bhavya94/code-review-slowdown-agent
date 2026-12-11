@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import uvicorn
 
@@ -18,14 +19,14 @@ from review_health.agent.confidence import TABLE, ConfidenceTable
 from review_health.agent.investigation_file import InvestigationFile
 from review_health.agent.prompt import PROMPT_VERSION
 from review_health.api.app import create_app
-from review_health.bench import broken, cases, confidence, evals, gate, judge_runner
+from review_health.bench import broken, cases, confidence, evals, gate, judge_runner, judge_scores
 from review_health.bench.config import SETS, BenchConfig, HeldOutClosed
 from review_health.bench.detection import MOST_FLAGS, DetectorScores, choose, flagged, sweep
 from review_health.bench.history import History
-from review_health.bench.judge import JUDGE_PROMPT_VERSION, Judge, JudgeSettings, rubric
+from review_health.bench.judge import JUDGE_PROMPT_VERSION, LINES, Judge, JudgeSettings, rubric
 from review_health.bench.judge_runner import JudgeRunner, read_grades
 from review_health.bench.runner import ALL_CASES, Runner, agreement, draw, latest, read_runs
-from review_health.bench.scores import AgentScores
+from review_health.bench.scores import AgentScores, right
 from review_health.bench.snapshot import Snapshot
 from review_health.config import Settings
 from review_health.finding.service import FindingService, NotCovered
@@ -93,6 +94,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     judged.add_argument("--set", dest="name", choices=judge_runner.SETS, help="grade one set only, instead of both")
     judged.add_argument("--repeat", type=int, choices=(1, 2), default=1, help="2: grade the seeded 40 a second time")
     judged.add_argument("--limit", type=int, help="grade at most this many reports now, such as 5 to measure the cost")
+    benches.add_parser("judge-scores", help="the judge's scores from the stored grades, and against human labels")
+    labelling = benches.add_parser("judge-sample", help="write the 30 reports for a person to label, and their key")
+    labelling.add_argument("--out", type=Path, required=True, help="the labelling set to write, such as labels.json")
     args = parser.parse_args(argv)
 
     settings = Settings.load()
@@ -122,6 +126,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit(_confidence(settings))
     elif args.command == "bench" and args.action == "broken":
         raise SystemExit(_broken())
+    elif args.command == "bench" and args.action == "judge-scores":
+        raise SystemExit(_judge_scores())
+    elif args.command == "bench" and args.action == "judge-sample":
+        raise SystemExit(_judge_sample(args.out))
     elif args.command == "bench" and args.action == "judge":
         raise SystemExit(asyncio.run(_judge(settings, args.name, args.budget, args.repeat, args.limit)))
     elif args.command == "bench" and args.action == "run":
@@ -392,7 +400,9 @@ async def _evals(settings: Settings) -> int:
     except HeldOutClosed as closed:
         print(closed)
         return 2
-    summary = evals.summary(found, read_runs(BenchConfig.load().root / "runs.jsonl"))
+    model, first, second = _judged()
+    judge = judge_scores.summary(model, first, second, _human(first)) if first else None
+    summary = evals.summary(found, read_runs(BenchConfig.load().root / "runs.jsonl"), judge)
     evals.write(summary)
     print(f"Wrote {evals.EVALS.name}: the {evals.SET} set, prompt version {summary['prompt_version']}.")
     print(json.dumps(evals.shown(summary), indent=2))
@@ -538,6 +548,90 @@ async def _judge(settings: Settings, name: str | None, budget: float, repeat: in
     stop = f" Stopped before {runner.stopped_at.id}: it could pass the budget." if runner.stopped_at else ""
     print(f"Spent ${runner.spent:.4f} now on {len(saved)} grades and {runner.calls} calls{per_call}; "
           f"${total:.4f} on every stored grade.{stop}")  # fmt: skip
+    return 0
+
+
+def _judged() -> tuple[str, dict[tuple[object, ...], dict[str, Any]], dict[tuple[object, ...], dict[str, Any]]]:
+    """The judge model, and its graded reports at repeat 1 and at repeat 2."""
+    model, grades = JudgeSettings.load().model, read_grades()
+    return model, judge_scores.graded(grades, model, 1), judge_scores.graded(grades, model, 2)
+
+
+def _human(first: dict[tuple[object, ...], dict[str, Any]]) -> dict[str, judge_scores.Agreement] | None:
+    """The person against the judge, or None while no labels are stored."""
+    if not judge_scores.LABELS.exists():
+        return None
+    key = json.loads(judge_scores.KEY.read_text())
+    return judge_scores.human(judge_scores.read_labels(judge_scores.LABELS, key), key, first)
+
+
+def _judge_scores() -> int:
+    """`bench judge-scores`: what the judge says of the stored and broken reports, and of itself. No model runs."""
+    config = BenchConfig.load()
+    model, first, second = _judged()
+    if not first:
+        print(f"No grades by {model} at judge prompt version {JUDGE_PROMPT_VERSION}: run `review-health bench judge`.")
+        return 2
+    runs = read_runs(config.root / "runs.jsonl")
+    texts = {judge_scores.report_key(item.key): item.text
+             for item in judge_runner.items(runs, read_runs(broken.BROKEN))}  # fmt: skip
+    failed = [grade for grade in read_grades() if grade["lines"] is None and grade["judge_model"] == model
+              and grade["judge_prompt_version"] == JUDGE_PROMPT_VERSION]  # fmt: skip
+    print(f"The judge: {model}, judge prompt version {JUDGE_PROMPT_VERSION}. {len(first)} reports graded once, "
+          f"{len(second)} of them twice; {len(failed)} grades failed. Each share has its count and a 90% bootstrap "
+          "interval over reports.")  # fmt: skip
+    shares = judge_scores.pass_shares(first)
+    print("\nThe stored reports that pass each line, by writer model:")
+    print(f"  {'line':<12}" + "".join(f"{name:<30}" for name in shares))
+    for line in LINES:
+        print(f"  {line:<12}" + "".join(f"{str(found[line]):<30}" for found in shares.values()))
+    print("\nThe broken reports: failed on the line the break should fail (the catch rate); the same reports unbroken,")
+    print("failed on that line already; and the other lines the judge failed on the broken ones.")
+    print(f"  {'kind':<23}{'line':<12}{'caught':<30}{'unbroken, failed already':<30}other lines failed")
+    for kind, catch in judge_scores.catches(first).items():
+        others = ", ".join(f"{line} {count}" for line, count in catch.others.most_common()) or "none"
+        print(f"  {kind:<23}{catch.line:<12}{str(catch.caught):<30}{str(catch.before):<30}{others}")
+    print("\nSelf-agreement: the reports graded twice that got the same grade both times.")
+    for line, found in judge_scores.self_agreement(first, second).items():
+        print(f"  {line:<12}{found}")
+    print(f"\nReasons whose every quote is in the text the judge read, word for word: "
+          f"{judge_scores.quotes_in_text(first, texts)}")  # fmt: skip
+    human = _human(first)
+    if human is None:
+        print(f"\nHuman labels: none yet. `review-health bench judge-sample --out <file>` writes the set to label; "
+              f"the labels go in {judge_scores.LABELS.relative_to(config.root.parent)}.")  # fmt: skip
+        return 0
+    labelled = sum(human[LINES[0]].table)
+    print(f"\nHuman labels against the judge, on {labelled} labelled reports that the judge graded. The table counts "
+          "(person, judge): pass-pass, pass-fail, fail-pass, fail-fail.")  # fmt: skip
+    for line, agreed in human.items():
+        kappa = "-" if agreed.kappa is None else f"{agreed.kappa:.2f}"
+        bounds = "" if agreed.low is None else f" [{agreed.low:.2f}, {agreed.high:.2f}]"
+        note = f"  fewer than {judge_scores.FEW} fails from a rater: kappa means little" if agreed.few else ""
+        raw = "-" if agreed.raw is None else f"{agreed.raw:.2f}"
+        print(f"  {line:<12}{' '.join(f'{count:>3}' for count in agreed.table)}   agreement {raw}   kappa "
+              f"{kappa}{bounds}{note}")  # fmt: skip
+    return 0
+
+
+def _judge_sample(out: Path) -> int:
+    """`bench judge-sample`: the labelling set, to `out`, and its key, beside the grades."""
+    config = BenchConfig.load()
+    runs, made = read_runs(config.root / "runs.jsonl"), read_runs(broken.BROKEN)
+    everything = judge_runner.items(runs, made)
+    listed = {case.id: case for name in SETS for case in cases.read(config.cases_file(name))}
+    named, reports = judge_scores.reports_of(runs, made)
+    chosen = judge_scores.sample(everything, listed, named, config.seed)
+    labelling, key = judge_scores.labelling_files(chosen, reports, rubric())
+    out.write_text(json.dumps(labelling, indent=2) + "\n")
+    judge_scores.KEY.write_text(json.dumps(key, indent=2) + "\n")
+    print(f"Wrote {len(chosen)} items to {out}, and their key to {judge_scores.KEY.relative_to(config.root.parent)}.")
+    stored = Counter((item.key["model"], right(listed[item.key["case"]], named[judge_scores.report_key(item.key)]))
+                     for item in chosen if item.key["set"] == "stored")  # fmt: skip
+    for (model, found), count in sorted(stored.items()):
+        print(f"  stored, {model}, {'right' if found else 'wrong'} cause: {count}")
+    for kind, count in Counter(item.key["break"] for item in chosen if item.key["break"]).items():
+        print(f"  broken, {kind}: {count}")
     return 0
 
 

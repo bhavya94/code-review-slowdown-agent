@@ -67,5 +67,157 @@
   "runs": {
     "count": 161,
     "cost_usd": 13.972315
+  },
+  "judge": {
+    "model": "claude-sonnet-5-5",
+    "prompt_version": "1",
+    "catch": {
+      "unsupported_claim": {
+        "line": "grounded",
+        "caught": [
+          12,
+          12
+        ],
+        "before": [
+          9,
+          12
+        ]
+      },
+      "wrong_cause": {
+        "line": "reasoned",
+        "caught": [
+          12,
+          12
+        ],
+        "before": [
+          8,
+          12
+        ]
+      },
+      "certain_wording": {
+        "line": "calibrated",
+        "caught": [
+          10,
+          12
+        ],
+        "before": [
+          3,
+          12
+        ]
+      },
+      "generic_actions": {
+        "line": "actionable",
+        "caught": [
+          12,
+          12
+        ],
+        "before": [
+          2,
+          12
+        ]
+      },
+      "first_sentences_moved": {
+        "line": "clear",
+        "caught": [
+          11,
+          12
+        ],
+        "before": [
+          1,
+          12
+        ]
+      }
+    },
+    "pass": {
+      "claude-opus-5-5": {
+        "grounded": [
+          11,
+          67
+        ],
+        "reasoned": [
+          30,
+          67
+        ],
+        "calibrated": [
+          43,
+          67
+        ],
+        "actionable": [
+          57,
+          67
+        ],
+        "clear": [
+          55,
+          67
+        ]
+      },
+      "claude-sonnet-5-5": {
+        "grounded": [
+          8,
+          37
+        ],
+        "reasoned": [
+          29,
+          37
+        ],
+        "calibrated": [
+          28,
+          37
+        ],
+        "actionable": [
+          30,
+          37
+        ],
+        "clear": [
+          37,
+          37
+        ]
+      },
+      "claude-haiku-5-5": {
+        "grounded": [
+          4,
+          31
+        ],
+        "reasoned": [
+          17,
+          31
+        ],
+        "calibrated": [
+          20,
+          31
+        ],
+        "actionable": [
+          23,
+          31
+        ],
+        "clear": [
+          27,
+          31
+        ]
+      }
+    },
+    "self_agreement": {
+      "grounded": [
+        40,
+        40
+      ],
+      "reasoned": [
+        31,
+        40
+      ],
+      "calibrated": [
+        36,
+        40
+      ],
+      "actionable": [
+        35,
+        40
+      ],
+      "clear": [
+        37,
+        40
+      ]
+    },
+    "human": null
   }
 }
