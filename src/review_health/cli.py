@@ -13,9 +13,10 @@ import uvicorn
 
 from review_health import logs
 from review_health.api.app import create_app
-from review_health.bench import cases
+from review_health.bench import cases, support
 from review_health.bench.config import SETS, BenchConfig, HeldOutClosed
-from review_health.bench.detection import MOST_FLAGS, DetectorScores, choose, sweep
+from review_health.bench.detection import MOST_FLAGS, DetectorScores, choose, sweep, untouched
+from review_health.bench.detection import scores as detector_scores
 from review_health.bench.history import History
 from review_health.bench.snapshot import Snapshot
 from review_health.config import Settings
@@ -59,6 +60,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     build = benches.add_parser("cases", help="build a set's case list from bench/bench.toml and the snapshots")
     build.add_argument("--set", dest="name", choices=SETS, default="tune", help="the repositories to build from")
     benches.add_parser("tune", help="try each detector threshold on the tuning repositories; held-out ones never")
+    score = benches.add_parser("score", help="score layers 1 and 2 on a set's committed case list")
+    score.add_argument("--set", dest="name", choices=SETS, default="tune", help="the repositories to score")
     args = parser.parse_args(argv)
 
     settings = Settings.load()
@@ -78,6 +81,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit(asyncio.run(_fitness(settings)))
     elif args.command == "bench" and args.action == "tune":
         raise SystemExit(asyncio.run(_tune(settings)))
+    elif args.command == "bench" and args.action == "score":
+        raise SystemExit(asyncio.run(_score(settings, args.name)))
     elif args.command == "bench":
         raise SystemExit(asyncio.run(_cases(settings, args.name)))
     elif args.command == "snapshot":
@@ -253,3 +258,35 @@ def _detector_table(table: list[DetectorScores]) -> None:
     for row in table:
         cells = [row.flag_rate, row.any_rate, *(row.recall.get(k) for k in sizes)]
         print(f"{row.threshold:>9} {row.watch:>5}  " + "".join(f"{str(cell):<26}" for cell in cells))
+
+
+async def _score(settings: Settings, name: str) -> int:
+    """Layers 1 and 2 on one set's committed case list, under the TOML file's thresholds."""
+    config, rules = BenchConfig.load(), settings.detector
+    try:
+        repos = config.repos(name)
+    except HeldOutClosed as closed:
+        print(closed)
+        return 2
+    listed = cases.read(config.cases_file(name))
+    history = await History.open([config.snapshot(repo) for repo in repos], rules)
+    try:
+        periods = await untouched(history, config, repos, rules)
+        layer1 = await detector_scores(history, periods, [case for case in listed if case.plant == "slowdown"], rules)
+        layer2 = support.scores(await support.judge(history, listed, rules))
+    finally:
+        await history.close()
+    print(f"The {name} set: {', '.join(repos)}. {len(listed)} cases; {len(periods)} untouched periods.")
+    print(
+        "Each share has its count and a 90% bootstrap interval over cases. Cases of one repository are not independent."
+    )
+    print("\nLayer 1, the detector: is the wait flagged (unusual and up)?")
+    _detector_table([layer1])
+    print("\nLayer 2, the cause rules: on the full ledger of each judged case, which causes may be supported?")
+    print(f"{'plant':<16}{'cases':>6}{'judged':>7}  {'planted cause':<26}{'and another too':<26}{'no cause':<26}"
+          "other causes that may be supported")  # fmt: skip
+    for row in layer2:
+        others = ", ".join(f"{cause} {count}" for cause, count in row.others.most_common())
+        cells = (row.supportable, row.ambiguous, row.restraint)
+        print(f"{row.plant:<16}{row.cases:>6}{row.judged:>7}  " + "".join(f"{str(c):<26}" for c in cells) + others)
+    return 0
