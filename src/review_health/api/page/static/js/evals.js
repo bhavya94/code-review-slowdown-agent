@@ -15,6 +15,15 @@ const name = (line) => line[0].toUpperCase() + line.slice(1);
 const pendingBox = (text) => el("div", { class: "pending" }, el("b", { text: "pending" }), text);
 const table = (heads, rows) => el("table", {}, el("tr", {}, heads.map((h) => el("th", { text: h }))), rows.map((row) => el("tr", {}, row.map((v) => el("td", { text: v })))));
 
+/** A person against the judge, line by line: the passes of each, the reports with the same grade, and kappa. */
+function agreed(H, reading) {
+  const rows = Object.entries(H);
+  const few = rows.find(([, row]) => row.note);
+  return [table(["Line", "I pass", "Judge passes", "Same grade", "Kappa"], rows.map(([line, row]) => [name(line), row.person, row.judge, row.same, row.kappa + (row.note ? " *" : "")])),
+    el("p", { class: "jfine", text: "I graded 30 reports blind, with the same rubric. Kappa is the agreement beyond what chance gives: 1 is full agreement and 0 is chance, with a 90% interval in brackets." + (few ? ` * ${few[1].note}.` : "") }),
+    reading ? el("p", { class: "reading", text: reading }) : null];
+}
+
 /** The judge's tile: its rubric, the three tests of the judge itself, and what it found in the real reports. */
 function judge(J) {
   const head = [el("span", { class: "label", text: J.model ? `The judge · ${J.model}, on a rubric of five lines` : "The judge" }), el("h3", { text: "Is the explanation any good?" })];
@@ -24,8 +33,7 @@ function judge(J) {
   const writers = Object.keys(J.pass);
   const again = J.self_agreement.status === "pending" ? pendingBox("The same reports, graded twice.")
     : table(["Line", "Same grade twice"], Object.entries(J.self_agreement).map(([line, same]) => [name(line), same]));
-  const person = J.human.status === "pending" ? pendingBox("A person grades 30 blind reports with the same rubric. Cohen's kappa for each line goes here.")
-    : table(["Line", "Kappa", "Person against judge"], Object.entries(J.human).map(([line, row]) => [name(line), row.kappa, row.note || row.table]));
+  const person = J.human.status === "pending" ? pendingBox("A person grades 30 blind reports with the same rubric. Cohen's kappa for each line goes here.") : agreed(J.human, J.human_reading);
   return el("div", { class: "tile e12" }, head,
     el("p", { class: "jlede", text: "A cause label is not enough, the wording is what a reader acts on. So a second model (the \"judge\") grades every report on five lines, each pass or fail. A judge is one more model that can be wrong, hence I test it before I trust it." }),
     el("div", { class: "rubrow" }, RUBRIC.map(([line, means]) => el("div", {}, el("b", { text: name(line) }), means))),
@@ -36,8 +44,8 @@ function judge(J) {
       el("div", {}, el("h4", { text: "What it says about the real reports" }),
         table(["Passes", ...writers.map((w) => WRITERS[w] || w)], RUBRIC.map(([line]) => [name(line), ...writers.map((w) => J.pass[w][line])])),
         el("p", { class: "jfine", text: "The first reports of every stored run, by the model that wrote them." })),
-      el("div", {}, el("h4", { text: "2 · Does it agree with itself?" }), again),
-      el("div", {}, el("h4", { text: "3 · Does it agree with a person?" }), person)));
+      el("div", { class: "narrow" }, el("h4", { text: "2 · Does it agree with itself?" }), again),
+      el("div", { class: "wide" }, el("h4", { text: "3 · Does it agree with a person?" }), person)));
 }
 
 /** The bake-off's tile: the product's method against five classic ones, each with the threshold its rule chose. */

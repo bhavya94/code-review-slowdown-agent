@@ -52,7 +52,8 @@ def read(path: Path = EVALS) -> dict[str, Any] | None:
 def shown(summary: dict[str, Any]) -> dict[str, Any]:
     """The reply: each figure as the text the page shows, such as `18 of 38`. A part with no data yet is pending.
     `weak` says what is weak in plain words: the detector's misses come from the same counts, and the confidence line
-    is the held-out finding of NOTES.md, where its Brier score is no better than a constant forecast's."""
+    is the held-out finding of NOTES.md, where its Brier score is no better than a constant forecast's. The judge's
+    line appears when a person's labels are stored and the judge failed far more marks than the person did."""
     detector = summary["detector"]
     hits, n = detector["flagged"]
     return {
@@ -67,8 +68,27 @@ def shown(summary: dict[str, Any]) -> dict[str, Any]:
         "judge": _judge(summary.get("judge")),
         "ablation": _ablation(summary.get("ablation")),
         "weak": [f"The detector misses {n - hits} of {n} planted slowdowns of {SLOWDOWN:g} times.",
-                 "The confidence figure did no better than one fixed number."],
+                 "The confidence figure did no better than one fixed number.",
+                 *_strict((summary.get("judge") or {}).get("human"))],
     }  # fmt: skip
+
+
+def _marks(people: dict[str, Any]) -> tuple[int, int, int, int]:
+    """Over the five lines: the marks the judge passed, those of them the person passed too, the marks the judge
+    failed, and those of them the person failed too. Each table is (person, judge): pass-pass, pass-fail, fail-pass,
+    fail-fail."""
+    tables = [row["table"] for row in people.values()]
+    both, mine, theirs, neither = (sum(column) for column in zip(*tables, strict=True))
+    return both + theirs, both, mine + neither, neither
+
+
+def _strict(people: dict[str, Any] | None) -> list[str]:
+    """One weak point, when a person failed fewer than half of the marks that the judge failed."""
+    if not people:
+        return []
+    _, _, failed, agreed = _marks(people)
+    return [f"The judge is stricter than a person: it failed {failed} marks, and the person failed {agreed} of them."
+            ] if agreed * 2 < failed else []  # fmt: skip
 
 
 def _judge(judge: dict[str, Any] | None) -> dict[str, Any]:
@@ -89,7 +109,17 @@ def _judge(judge: dict[str, Any] | None) -> dict[str, Any]:
         "self_agreement": {line: _of(counts) for line, counts in again.items()} if any(n for _, n in again.values())
         else pending,
         "human": {line: _human(row) for line, row in people.items()} if people is not None else pending,
+        "human_reading": _reading(people) if people is not None else "",
     }  # fmt: skip
+
+
+def _reading(people: dict[str, Any]) -> str:
+    """The two counts that say which way the judge and the person differ."""
+    passed, both, failed, agreed = _marks(people)
+    return (
+        f"Over the five lines, the judge passed {passed} marks, and the person passed {both} of them too. "
+        f"The judge failed {failed} marks, and the person failed {agreed} of them."
+    )
 
 
 def _ablation(ablation: dict[str, Any] | None) -> dict[str, Any]:
@@ -107,13 +137,16 @@ def _ablation(ablation: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def _human(row: dict[str, Any]) -> dict[str, str]:
-    """One line, a person against the judge, as text."""
+    """One line, a person against the judge, as text: the passes of each, the reports with the same grade, and kappa."""
+    both, mine, theirs, neither = row["table"]  # (person, judge): pass-pass, pass-fail, fail-pass, fail-fail
+    n = sum(row["table"])
     table = "person, judge: pass-pass {}, pass-fail {}, fail-pass {}, fail-fail {}".format(*row["table"])
     kappa = "-" if row["kappa"] is None else f"{row['kappa']:.2f}"
     if row["low"] is not None:
         kappa += f" [{row['low']:.2f}, {row['high']:.2f}]"
-    return {"table": table, "kappa": kappa, "note": "fewer than 5 fails from a rater: kappa means little" if row["few"]
-            else ""}  # fmt: skip
+    return {"person": _of([both + mine, n]), "judge": _of([both + theirs, n]), "same": _of([both + neither, n]),
+            "table": table, "kappa": kappa,
+            "note": "fewer than 5 fails from a rater: kappa means little" if row["few"] else ""}  # fmt: skip
 
 
 def _counts(value: Share) -> list[int]:
