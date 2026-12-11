@@ -1,6 +1,5 @@
 import ast
 import re
-import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -24,11 +23,23 @@ def test_each_package_that_the_source_imports_is_a_declared_dependency() -> None
     assert imported - set(sys.stdlib_module_names) - {"review_health"} == {re.split("[<>=]", d)[0] for d in declared}
 
 
-def test_no_tracked_file_holds_a_string_that_the_readme_secret_scan_matches() -> None:
+def _project_files() -> list[Path]:
+    """Every file of the project, without the tool folders and the local data."""
+    skipped, files = {".venv", "data", "dist", "__pycache__"}, []
+    for path in ROOT.rglob("*"):
+        folders = path.relative_to(ROOT).parts[:-1]
+        if path.is_file() and not skipped & set(folders) and not any(name.startswith(".") for name in folders):
+            files.append(path)
+    return files
+
+
+def test_no_file_holds_a_string_that_the_readme_secret_scan_matches() -> None:
+    """Runs the README's own pattern over the project's files. It needs no git, so it also runs in an exported copy."""
     pattern = re.search(r"^P='(.+)'$", (ROOT / "README.md").read_text(), re.MULTILINE)
     assert pattern is not None
-    found = subprocess.run(["git", "grep", "--text", "-c", "-E", pattern[1]], cwd=ROOT, capture_output=True, text=True)
-    assert (found.returncode, found.stdout) == (1, "")  # git grep exits with 1 when no line matches
+    scan, files = re.compile(pattern[1]), _project_files()
+    assert len(files) > 100
+    assert [str(path.relative_to(ROOT)) for path in files if scan.search(path.read_text(errors="ignore"))] == []
 
 
 def test_token_comes_from_the_environment_and_stays_hidden() -> None:
