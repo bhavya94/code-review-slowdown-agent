@@ -1,15 +1,17 @@
 """The bundled repositories: each one with a snapshot under `bench/snapshots/`. With no GitHub token, a sync of one
-of them loads its snapshot instead of reading GitHub."""
+of them loads its snapshot instead of reading GitHub, and with it each stored investigation of it under `demo/`."""
 
 import asyncio
 from pathlib import Path
 
+from review_health.agent.investigation_file import InvestigationFile
 from review_health.bench.config import BENCH
 from review_health.bench.snapshot import Snapshot
 from review_health.store.records import SyncState
 from review_health.store.store import Store
 
 SNAPSHOTS = BENCH / "snapshots"
+STORED = BENCH.parent / "demo"  # investigation files of real runs on the snapshots
 SUFFIX = ".jsonl.gz"
 
 
@@ -17,9 +19,10 @@ class Bundled:
     """Loads a bundled repository's snapshot into the store. A repository that the store holds already is left as
     it is, so a second load changes nothing."""
 
-    def __init__(self, store: Store, folder: Path = SNAPSHOTS) -> None:
+    def __init__(self, store: Store, folder: Path = SNAPSHOTS, stored: Path = STORED) -> None:
         self._store = store
         self._folder = folder
+        self._stored = stored
         self._lock = asyncio.Lock()  # two requests at once load a snapshot once
 
     def names(self) -> list[str]:
@@ -41,4 +44,8 @@ class Bundled:
             snapshot = await asyncio.to_thread(Snapshot.read, path)
             await self._store.upsert(snapshot.pull_requests, snapshot.reviews, snapshot.issues)
             await self._store.upsert([snapshot.state])
+            for path in sorted(self._stored.glob("*.json")):
+                saved = await asyncio.to_thread(InvestigationFile.read, path)
+                if saved.investigation.repo == repo:
+                    await saved.to_store(self._store)
             return snapshot.state

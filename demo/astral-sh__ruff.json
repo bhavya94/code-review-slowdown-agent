@@ -1,0 +1,918 @@
+{
+  "format": 2,
+  "investigation": {
+    "id": "1635cbd2081949f4834d593bf715d3ca",
+    "repo": "astral-sh/ruff",
+    "period": "2026-05-01..2026-05-15",
+    "synced_through": "2026-12-09T16:31:32Z",
+    "model": "claude-opus-5-5",
+    "prompt_version": "4",
+    "status": "done",
+    "started_at": "2026-12-11T04:58:24Z",
+    "finished_at": "2026-12-11T04:58:50Z",
+    "cost_usd": 0.110536,
+    "report": {
+      "report": {
+        "summary": "The median wait for a first review jumped to {{fact:median_first_review_wait_hours/all:all/2026-05-01..2026-05-15}}, against a usual {{center:median_first_review_wait_hours/all:all/2026-05-01..2026-05-15}}. The history shows this is a sudden spike: the last baseline period was {{fact:median_first_review_wait_hours/all:all/2026-04-17..2026-05-01}}, so it is not a slow drift. Reviewer_c did {{fact:reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15}} reviews, against a usual {{center:reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15}}, while the other reviewers stayed within their usual range. Medium-sized pull requests were the size band that slowed: their wait was {{fact:median_first_review_wait_hours/size_band:m/2026-05-01..2026-05-15}}, against a usual {{center:median_first_review_wait_hours/size_band:m/2026-05-01..2026-05-15}}.",
+        "checks": [
+          {
+            "cause": "one_reviewer_stepped_back",
+            "verdict": "supported",
+            "reason": "Reviewer_c's review pairs fell to {{fact:reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15}}, against a usual {{center:reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15}}, which is unusual. Reviewer_b in the same split stayed usual at {{fact:reviews_done/reviewer:reviewer_b/2026-05-01..2026-05-15}}.",
+            "fact_ids": [
+              "reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15",
+              "reviews_done/reviewer:reviewer_b/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "one_group_got_slower",
+            "verdict": "supported",
+            "reason": "Medium pull requests waited {{fact:median_first_review_wait_hours/size_band:m/2026-05-01..2026-05-15}} for a first review, which is unusual and up. Small pull requests stayed usual at {{fact:median_first_review_wait_hours/size_band:s/2026-05-01..2026-05-15}}.",
+            "fact_ids": [
+              "median_first_review_wait_hours/size_band:m/2026-05-01..2026-05-15",
+              "median_first_review_wait_hours/size_band:s/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "mix_shifted",
+            "verdict": "still_possible",
+            "reason": "New authors opened {{fact:share_of_opened/author_group:new/2026-05-01..2026-05-15}} of pull requests, against a usual {{center:share_of_opened/author_group:new/2026-05-01..2026-05-15}}, and their usual wait is longer than the period's. But that share is only borderline, and no group's share is unusual.",
+            "fact_ids": [
+              "share_of_opened/author_group:new/2026-05-01..2026-05-15",
+              "share_of_opened/size_band:m/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "more_prs_arrived",
+            "verdict": "ruled_out",
+            "reason": "Pull requests opened fell to {{fact:prs_opened/all:all/2026-05-01..2026-05-15}}, which moved the other way and is judged usual.",
+            "fact_ids": [
+              "prs_opened/all:all/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "less_review_done",
+            "verdict": "ruled_out",
+            "reason": "For the whole period, reviews done ({{fact:reviews_done/all:all/2026-05-01..2026-05-15}}) and active reviewers ({{fact:active_reviewers/all:all/2026-05-01..2026-05-15}}) are both judged usual.",
+            "fact_ids": [
+              "reviews_done/all:all/2026-05-01..2026-05-15",
+              "active_reviewers/all:all/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "bots_reviewed_instead",
+            "verdict": "ruled_out",
+            "reason": "The bot review share was {{fact:bot_review_share/all:all/2026-05-01..2026-05-15}}, which is usual.",
+            "fact_ids": [
+              "bot_review_share/all:all/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "team_did_less_overall",
+            "verdict": "ruled_out",
+            "reason": "Pull requests merged ({{fact:prs_merged/all:all/2026-05-01..2026-05-15}}) and issues closed ({{fact:issues_closed/all:all/2026-05-01..2026-05-15}}) are both judged usual.",
+            "fact_ids": [
+              "prs_merged/all:all/2026-05-01..2026-05-15",
+              "issues_closed/all:all/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "sample_too_small",
+            "verdict": "ruled_out",
+            "reason": "The whole-period wait has a sample of {{n:median_first_review_wait_hours/all:all/2026-05-01..2026-05-15}} and is judged unusual, not too_few.",
+            "fact_ids": [
+              "median_first_review_wait_hours/all:all/2026-05-01..2026-05-15"
+            ]
+          }
+        ],
+        "likely_cause": "one_reviewer_stepped_back",
+        "meaning": "The longer first-review wait goes with a sharp drop in reviews from one of the team's main reviewers, and medium pull requests waited longest. The review load does not seem to have moved to others, and the share of pull requests merged without review rose to {{fact:unreviewed_merge_share/all:all/2026-05-01..2026-05-15}}, a borderline-high value that is still judged usual.",
+        "actions": [
+          "Check whether reviewer_c is away, and if so, hand their usual review areas to named backups.",
+          "Triage medium-sized pull requests and those from new authors first, until first-review waits are back near {{center:median_first_review_wait_hours/all:all/2026-05-01..2026-05-15}}.",
+          "Keep an eye on the share of pull requests merged without review, now {{fact:unreviewed_merge_share/all:all/2026-05-01..2026-05-15}}."
+        ]
+      },
+      "rendered": {
+        "summary": "The median wait for a first review jumped to 15.85 hours, against a usual 4.06 hours. The history shows this is a sudden spike: the last baseline period was 3.72 hours, so it is not a slow drift. Reviewer_c did 2 reviews, against a usual 33, while the other reviewers stayed within their usual range. Medium-sized pull requests were the size band that slowed: their wait was 14.02 hours, against a usual 3.96 hours.",
+        "checks": [
+          {
+            "cause": "one_reviewer_stepped_back",
+            "verdict": "supported",
+            "reason": "Reviewer_c's review pairs fell to 2, against a usual 33, which is unusual. Reviewer_b in the same split stayed usual at 21.",
+            "fact_ids": [
+              "reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15",
+              "reviews_done/reviewer:reviewer_b/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "one_group_got_slower",
+            "verdict": "supported",
+            "reason": "Medium pull requests waited 14.02 hours for a first review, which is unusual and up. Small pull requests stayed usual at 1.17 hours.",
+            "fact_ids": [
+              "median_first_review_wait_hours/size_band:m/2026-05-01..2026-05-15",
+              "median_first_review_wait_hours/size_band:s/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "mix_shifted",
+            "verdict": "still_possible",
+            "reason": "New authors opened 32% of pull requests, against a usual 14%, and their usual wait is longer than the period's. But that share is only borderline, and no group's share is unusual.",
+            "fact_ids": [
+              "share_of_opened/author_group:new/2026-05-01..2026-05-15",
+              "share_of_opened/size_band:m/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "more_prs_arrived",
+            "verdict": "ruled_out",
+            "reason": "Pull requests opened fell to 127, which moved the other way and is judged usual.",
+            "fact_ids": [
+              "prs_opened/all:all/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "less_review_done",
+            "verdict": "ruled_out",
+            "reason": "For the whole period, reviews done (86) and active reviewers (15) are both judged usual.",
+            "fact_ids": [
+              "reviews_done/all:all/2026-05-01..2026-05-15",
+              "active_reviewers/all:all/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "bots_reviewed_instead",
+            "verdict": "ruled_out",
+            "reason": "The bot review share was 1%, which is usual.",
+            "fact_ids": [
+              "bot_review_share/all:all/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "team_did_less_overall",
+            "verdict": "ruled_out",
+            "reason": "Pull requests merged (82) and issues closed (20) are both judged usual.",
+            "fact_ids": [
+              "prs_merged/all:all/2026-05-01..2026-05-15",
+              "issues_closed/all:all/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "sample_too_small",
+            "verdict": "ruled_out",
+            "reason": "The whole-period wait has a sample of 77 and is judged unusual, not too_few.",
+            "fact_ids": [
+              "median_first_review_wait_hours/all:all/2026-05-01..2026-05-15"
+            ]
+          }
+        ],
+        "likely_cause": "one_reviewer_stepped_back",
+        "meaning": "The longer first-review wait goes with a sharp drop in reviews from one of the team's main reviewers, and medium pull requests waited longest. The review load does not seem to have moved to others, and the share of pull requests merged without review rose to 29%, a borderline-high value that is still judged usual.",
+        "actions": [
+          "Check whether reviewer_c is away, and if so, hand their usual review areas to named backups.",
+          "Triage medium-sized pull requests and those from new authors first, until first-review waits are back near 4.06 hours.",
+          "Keep an eye on the share of pull requests merged without review, now 29%."
+        ]
+      },
+      "confidence": 0.6364,
+      "confidence_status": "calibrated_on_planted_problems",
+      "confidence_note": "64%: of 9 bench reports with similar evidence, 6 named the planted cause. The bench uses planted problems, which are simpler than real ones.",
+      "evidence": [
+        {
+          "id": "median_first_review_wait_hours/all:all/2026-05-01..2026-05-15",
+          "value": 15.8469,
+          "unit": "hours",
+          "n": 77,
+          "judgment": {
+            "center": 4.0594,
+            "score": 11.7876,
+            "status": "unusual",
+            "direction": "up"
+          },
+          "step": 0,
+          "tool": "first_message"
+        },
+        {
+          "id": "median_first_review_wait_hours/all:all/2026-04-17..2026-05-01",
+          "value": 3.7192,
+          "unit": "hours",
+          "n": 91,
+          "judgment": null,
+          "step": 6,
+          "tool": "signal_history"
+        },
+        {
+          "id": "reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15",
+          "value": 2,
+          "unit": "count",
+          "n": 2,
+          "judgment": {
+            "center": 33.0,
+            "score": -5.9741,
+            "status": "unusual",
+            "direction": "down"
+          },
+          "step": 5,
+          "tool": "breakdown"
+        },
+        {
+          "id": "median_first_review_wait_hours/size_band:m/2026-05-01..2026-05-15",
+          "value": 14.0197,
+          "unit": "hours",
+          "n": 27,
+          "judgment": {
+            "center": 3.9573,
+            "score": 9.8096,
+            "status": "unusual",
+            "direction": "up"
+          },
+          "step": 2,
+          "tool": "breakdown"
+        },
+        {
+          "id": "reviews_done/reviewer:reviewer_b/2026-05-01..2026-05-15",
+          "value": 21,
+          "unit": "count",
+          "n": 21,
+          "judgment": {
+            "center": 36.5,
+            "score": -0.615,
+            "status": "usual",
+            "direction": "down"
+          },
+          "step": 5,
+          "tool": "breakdown"
+        },
+        {
+          "id": "median_first_review_wait_hours/size_band:s/2026-05-01..2026-05-15",
+          "value": 1.1739,
+          "unit": "hours",
+          "n": 13,
+          "judgment": {
+            "center": 1.6302,
+            "score": -0.3433,
+            "status": "usual",
+            "direction": "down"
+          },
+          "step": 2,
+          "tool": "breakdown"
+        },
+        {
+          "id": "share_of_opened/author_group:new/2026-05-01..2026-05-15",
+          "value": 0.3228,
+          "unit": "share",
+          "n": 127,
+          "judgment": {
+            "center": 0.1388,
+            "score": 3.6806,
+            "status": "borderline",
+            "direction": "up"
+          },
+          "step": 4,
+          "tool": "breakdown"
+        },
+        {
+          "id": "prs_opened/all:all/2026-05-01..2026-05-15",
+          "value": 127,
+          "unit": "count",
+          "n": 127,
+          "judgment": {
+            "center": 195.0,
+            "score": -3.2761,
+            "status": "usual",
+            "direction": "down"
+          },
+          "step": 0,
+          "tool": "first_message"
+        },
+        {
+          "id": "reviews_done/all:all/2026-05-01..2026-05-15",
+          "value": 86,
+          "unit": "count",
+          "n": 86,
+          "judgment": {
+            "center": 229.0,
+            "score": -2.5053,
+            "status": "usual",
+            "direction": "down"
+          },
+          "step": 0,
+          "tool": "first_message"
+        },
+        {
+          "id": "active_reviewers/all:all/2026-05-01..2026-05-15",
+          "value": 15,
+          "unit": "count",
+          "n": 15,
+          "judgment": {
+            "center": 17.5,
+            "score": -0.6745,
+            "status": "usual",
+            "direction": "down"
+          },
+          "step": 0,
+          "tool": "first_message"
+        },
+        {
+          "id": "bot_review_share/all:all/2026-05-01..2026-05-15",
+          "value": 0.0139,
+          "unit": "share",
+          "n": 216,
+          "judgment": {
+            "center": 0.0035,
+            "score": 0.208,
+            "status": "usual",
+            "direction": "up"
+          },
+          "step": 0,
+          "tool": "first_message"
+        },
+        {
+          "id": "prs_merged/all:all/2026-05-01..2026-05-15",
+          "value": 82,
+          "unit": "count",
+          "n": 82,
+          "judgment": {
+            "center": 166.5,
+            "score": -2.9228,
+            "status": "usual",
+            "direction": "down"
+          },
+          "step": 0,
+          "tool": "first_message"
+        },
+        {
+          "id": "issues_closed/all:all/2026-05-01..2026-05-15",
+          "value": 20,
+          "unit": "count",
+          "n": 20,
+          "judgment": {
+            "center": 39.0,
+            "score": -0.9154,
+            "status": "usual",
+            "direction": "down"
+          },
+          "step": 0,
+          "tool": "first_message"
+        },
+        {
+          "id": "unreviewed_merge_share/all:all/2026-05-01..2026-05-15",
+          "value": 0.2927,
+          "unit": "share",
+          "n": 82,
+          "judgment": {
+            "center": 0.1103,
+            "score": 2.3739,
+            "status": "usual",
+            "direction": "up"
+          },
+          "step": 0,
+          "tool": "first_message"
+        },
+        {
+          "id": "share_of_opened/size_band:m/2026-05-01..2026-05-15",
+          "value": 0.3937,
+          "unit": "share",
+          "n": 127,
+          "judgment": {
+            "center": 0.3443,
+            "score": 0.9871,
+            "status": "usual",
+            "direction": "up"
+          },
+          "step": 2,
+          "tool": "breakdown"
+        }
+      ],
+      "run": {
+        "kind": "model",
+        "reason": null,
+        "steps": 8,
+        "model_turns": 2,
+        "read_tool_calls": 5,
+        "submissions": 1,
+        "repairs": 0,
+        "checker_errors": [
+          []
+        ],
+        "input_tokens": 11577,
+        "output_tokens": 3136,
+        "cache_read_tokens": 7538,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.110536,
+        "wall_seconds": 25.992,
+        "model": "claude-opus-5-5",
+        "prompt_version": "4"
+      }
+    }
+  },
+  "steps": [
+    {
+      "investigation_id": "1635cbd2081949f4834d593bf715d3ca",
+      "number": 1,
+      "kind": "model",
+      "seconds": 5.864,
+      "tool": null,
+      "input": null,
+      "fact_ids": [],
+      "input_tokens": 1020,
+      "output_tokens": 599,
+      "cache_read_tokens": 3769,
+      "cache_write_tokens": 0,
+      "error": null
+    },
+    {
+      "investigation_id": "1635cbd2081949f4834d593bf715d3ca",
+      "number": 2,
+      "kind": "tool",
+      "seconds": 0.157,
+      "tool": "breakdown",
+      "input": {
+        "signal": "median_first_review_wait_hours",
+        "split": "size_band"
+      },
+      "fact_ids": [
+        "median_first_review_wait_hours/size_band:xs/2026-05-01..2026-05-15",
+        "share_of_opened/size_band:xs/2026-05-01..2026-05-15",
+        "median_first_review_wait_hours/size_band:s/2026-05-01..2026-05-15",
+        "share_of_opened/size_band:s/2026-05-01..2026-05-15",
+        "median_first_review_wait_hours/size_band:m/2026-05-01..2026-05-15",
+        "share_of_opened/size_band:m/2026-05-01..2026-05-15",
+        "median_first_review_wait_hours/size_band:l/2026-05-01..2026-05-15",
+        "share_of_opened/size_band:l/2026-05-01..2026-05-15",
+        "median_first_review_wait_hours/size_band:xl/2026-05-01..2026-05-15",
+        "share_of_opened/size_band:xl/2026-05-01..2026-05-15"
+      ],
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "error": null
+    },
+    {
+      "investigation_id": "1635cbd2081949f4834d593bf715d3ca",
+      "number": 3,
+      "kind": "tool",
+      "seconds": 0.082,
+      "tool": "breakdown",
+      "input": {
+        "signal": "median_first_review_wait_hours",
+        "split": "kind"
+      },
+      "fact_ids": [
+        "median_first_review_wait_hours/kind:docs_only/2026-05-01..2026-05-15",
+        "share_of_opened/kind:docs_only/2026-05-01..2026-05-15",
+        "median_first_review_wait_hours/kind:touches_tests/2026-05-01..2026-05-15",
+        "share_of_opened/kind:touches_tests/2026-05-01..2026-05-15",
+        "median_first_review_wait_hours/kind:other/2026-05-01..2026-05-15",
+        "share_of_opened/kind:other/2026-05-01..2026-05-15"
+      ],
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "error": null
+    },
+    {
+      "investigation_id": "1635cbd2081949f4834d593bf715d3ca",
+      "number": 4,
+      "kind": "tool",
+      "seconds": 0.084,
+      "tool": "breakdown",
+      "input": {
+        "signal": "median_first_review_wait_hours",
+        "split": "author_group"
+      },
+      "fact_ids": [
+        "median_first_review_wait_hours/author_group:new/2026-05-01..2026-05-15",
+        "share_of_opened/author_group:new/2026-05-01..2026-05-15",
+        "median_first_review_wait_hours/author_group:occasional/2026-05-01..2026-05-15",
+        "share_of_opened/author_group:occasional/2026-05-01..2026-05-15",
+        "median_first_review_wait_hours/author_group:frequent/2026-05-01..2026-05-15",
+        "share_of_opened/author_group:frequent/2026-05-01..2026-05-15"
+      ],
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "error": null
+    },
+    {
+      "investigation_id": "1635cbd2081949f4834d593bf715d3ca",
+      "number": 5,
+      "kind": "tool",
+      "seconds": 0.135,
+      "tool": "breakdown",
+      "input": {
+        "signal": "reviews_done",
+        "split": "reviewer"
+      },
+      "fact_ids": [
+        "reviews_done/reviewer:reviewer_a/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_a/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_b/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_b/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_c/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_d/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_d/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_e/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_e/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_f/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_f/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_g/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_g/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_h/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_h/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_i/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_i/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_j/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_j/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_k/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_k/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_l/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_l/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_m/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_m/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_n/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_n/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_o/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_o/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_p/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_p/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_q/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_q/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_r/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_r/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_s/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_s/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_t/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_t/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_u/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_u/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_v/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_v/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_w/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_w/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_x/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_x/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_y/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_y/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_z/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_z/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_aa/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_aa/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_ab/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_ab/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_ac/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_ac/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_ad/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_ad/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_ae/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_ae/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_af/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_af/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_ag/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_ag/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_ah/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_ah/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_ai/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_ai/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_aj/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_aj/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_ak/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_ak/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_al/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_al/2026-05-01..2026-05-15",
+        "reviews_done/reviewer:reviewer_am/2026-05-01..2026-05-15",
+        "share_of_reviews/reviewer:reviewer_am/2026-05-01..2026-05-15"
+      ],
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "error": null
+    },
+    {
+      "investigation_id": "1635cbd2081949f4834d593bf715d3ca",
+      "number": 6,
+      "kind": "tool",
+      "seconds": 0.0,
+      "tool": "signal_history",
+      "input": {
+        "signal": "median_first_review_wait_hours"
+      },
+      "fact_ids": [
+        "median_first_review_wait_hours/all:all/2026-05-01..2026-05-15",
+        "median_first_review_wait_hours/all:all/2026-01-09..2026-01-23",
+        "median_first_review_wait_hours/all:all/2026-01-23..2026-02-06",
+        "median_first_review_wait_hours/all:all/2026-02-06..2026-02-20",
+        "median_first_review_wait_hours/all:all/2026-02-20..2026-03-06",
+        "median_first_review_wait_hours/all:all/2026-03-06..2026-03-20",
+        "median_first_review_wait_hours/all:all/2026-03-20..2026-04-03",
+        "median_first_review_wait_hours/all:all/2026-04-03..2026-04-17",
+        "median_first_review_wait_hours/all:all/2026-04-17..2026-05-01"
+      ],
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "error": null
+    },
+    {
+      "investigation_id": "1635cbd2081949f4834d593bf715d3ca",
+      "number": 7,
+      "kind": "model",
+      "seconds": 19.658,
+      "tool": null,
+      "input": null,
+      "fact_ids": [],
+      "input_tokens": 10557,
+      "output_tokens": 2537,
+      "cache_read_tokens": 3769,
+      "cache_write_tokens": 0,
+      "error": null
+    },
+    {
+      "investigation_id": "1635cbd2081949f4834d593bf715d3ca",
+      "number": 8,
+      "kind": "tool",
+      "seconds": 0.001,
+      "tool": "submit_report",
+      "input": {
+        "summary": "The median wait for a first review jumped to {{fact:median_first_review_wait_hours/all:all/2026-05-01..2026-05-15}}, against a usual {{center:median_first_review_wait_hours/all:all/2026-05-01..2026-05-15}}. The history shows this is a sudden spike: the last baseline period was {{fact:median_first_review_wait_hours/all:all/2026-04-17..2026-05-01}}, so it is not a slow drift. Reviewer_c did {{fact:reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15}} reviews, against a usual {{center:reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15}}, while the other reviewers stayed within their usual range. Medium-sized pull requests were the size band that slowed: their wait was {{fact:median_first_review_wait_hours/size_band:m/2026-05-01..2026-05-15}}, against a usual {{center:median_first_review_wait_hours/size_band:m/2026-05-01..2026-05-15}}.",
+        "checks": [
+          {
+            "cause": "one_reviewer_stepped_back",
+            "verdict": "supported",
+            "reason": "Reviewer_c's review pairs fell to {{fact:reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15}}, against a usual {{center:reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15}}, which is unusual. Reviewer_b in the same split stayed usual at {{fact:reviews_done/reviewer:reviewer_b/2026-05-01..2026-05-15}}.",
+            "fact_ids": [
+              "reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15",
+              "reviews_done/reviewer:reviewer_b/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "one_group_got_slower",
+            "verdict": "supported",
+            "reason": "Medium pull requests waited {{fact:median_first_review_wait_hours/size_band:m/2026-05-01..2026-05-15}} for a first review, which is unusual and up. Small pull requests stayed usual at {{fact:median_first_review_wait_hours/size_band:s/2026-05-01..2026-05-15}}.",
+            "fact_ids": [
+              "median_first_review_wait_hours/size_band:m/2026-05-01..2026-05-15",
+              "median_first_review_wait_hours/size_band:s/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "mix_shifted",
+            "verdict": "still_possible",
+            "reason": "New authors opened {{fact:share_of_opened/author_group:new/2026-05-01..2026-05-15}} of pull requests, against a usual {{center:share_of_opened/author_group:new/2026-05-01..2026-05-15}}, and their usual wait is longer than the period's. But that share is only borderline, and no group's share is unusual.",
+            "fact_ids": [
+              "share_of_opened/author_group:new/2026-05-01..2026-05-15",
+              "share_of_opened/size_band:m/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "more_prs_arrived",
+            "verdict": "ruled_out",
+            "reason": "Pull requests opened fell to {{fact:prs_opened/all:all/2026-05-01..2026-05-15}}, which moved the other way and is judged usual.",
+            "fact_ids": [
+              "prs_opened/all:all/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "less_review_done",
+            "verdict": "ruled_out",
+            "reason": "For the whole period, reviews done ({{fact:reviews_done/all:all/2026-05-01..2026-05-15}}) and active reviewers ({{fact:active_reviewers/all:all/2026-05-01..2026-05-15}}) are both judged usual.",
+            "fact_ids": [
+              "reviews_done/all:all/2026-05-01..2026-05-15",
+              "active_reviewers/all:all/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "bots_reviewed_instead",
+            "verdict": "ruled_out",
+            "reason": "The bot review share was {{fact:bot_review_share/all:all/2026-05-01..2026-05-15}}, which is usual.",
+            "fact_ids": [
+              "bot_review_share/all:all/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "team_did_less_overall",
+            "verdict": "ruled_out",
+            "reason": "Pull requests merged ({{fact:prs_merged/all:all/2026-05-01..2026-05-15}}) and issues closed ({{fact:issues_closed/all:all/2026-05-01..2026-05-15}}) are both judged usual.",
+            "fact_ids": [
+              "prs_merged/all:all/2026-05-01..2026-05-15",
+              "issues_closed/all:all/2026-05-01..2026-05-15"
+            ]
+          },
+          {
+            "cause": "sample_too_small",
+            "verdict": "ruled_out",
+            "reason": "The whole-period wait has a sample of {{n:median_first_review_wait_hours/all:all/2026-05-01..2026-05-15}} and is judged unusual, not too_few.",
+            "fact_ids": [
+              "median_first_review_wait_hours/all:all/2026-05-01..2026-05-15"
+            ]
+          }
+        ],
+        "likely_cause": "one_reviewer_stepped_back",
+        "meaning": "The longer first-review wait goes with a sharp drop in reviews from one of the team's main reviewers, and medium pull requests waited longest. The review load does not seem to have moved to others, and the share of pull requests merged without review rose to {{fact:unreviewed_merge_share/all:all/2026-05-01..2026-05-15}}, a borderline-high value that is still judged usual.",
+        "actions": [
+          "Check whether reviewer_c is away, and if so, hand their usual review areas to named backups.",
+          "Triage medium-sized pull requests and those from new authors first, until first-review waits are back near {{center:median_first_review_wait_hours/all:all/2026-05-01..2026-05-15}}.",
+          "Keep an eye on the share of pull requests merged without review, now {{fact:unreviewed_merge_share/all:all/2026-05-01..2026-05-15}}."
+        ]
+      },
+      "fact_ids": [],
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "error": null
+    }
+  ],
+  "transcript": [
+    {
+      "investigation_id": "1635cbd2081949f4834d593bf715d3ca",
+      "number": 1,
+      "content": {
+        "text": "",
+        "calls": [
+          {
+            "tool": "breakdown",
+            "input": {
+              "signal": "median_first_review_wait_hours",
+              "split": "size_band"
+            }
+          },
+          {
+            "tool": "breakdown",
+            "input": {
+              "signal": "median_first_review_wait_hours",
+              "split": "kind"
+            }
+          },
+          {
+            "tool": "breakdown",
+            "input": {
+              "signal": "median_first_review_wait_hours",
+              "split": "author_group"
+            }
+          },
+          {
+            "tool": "breakdown",
+            "input": {
+              "signal": "reviews_done",
+              "split": "reviewer"
+            }
+          },
+          {
+            "tool": "signal_history",
+            "input": {
+              "signal": "median_first_review_wait_hours"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "investigation_id": "1635cbd2081949f4834d593bf715d3ca",
+      "number": 2,
+      "content": {
+        "content": "[{\"id\":\"median_first_review_wait_hours/size_band:xs/2026-05-01..2026-05-15\",\"value\":14.0986,\"unit\":\"hours\",\"n\":8,\"center\":0.6477,\"score\":13.4509,\"status\":\"too_few\",\"direction\":\"up\"},{\"id\":\"share_of_opened/size_band:xs/2026-05-01..2026-05-15\",\"value\":0.1181,\"unit\":\"share\",\"n\":127,\"center\":0.1338,\"score\":-0.3133,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"median_first_review_wait_hours/size_band:s/2026-05-01..2026-05-15\",\"value\":1.1739,\"unit\":\"hours\",\"n\":13,\"center\":1.6302,\"score\":-0.3433,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"share_of_opened/size_band:s/2026-05-01..2026-05-15\",\"value\":0.1811,\"unit\":\"share\",\"n\":127,\"center\":0.1926,\"score\":-0.2306,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"median_first_review_wait_hours/size_band:m/2026-05-01..2026-05-15\",\"value\":14.0197,\"unit\":\"hours\",\"n\":27,\"center\":3.9573,\"score\":9.8096,\"status\":\"unusual\",\"direction\":\"up\"},{\"id\":\"share_of_opened/size_band:m/2026-05-01..2026-05-15\",\"value\":0.3937,\"unit\":\"share\",\"n\":127,\"center\":0.3443,\"score\":0.9871,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"median_first_review_wait_hours/size_band:l/2026-05-01..2026-05-15\",\"value\":35.1125,\"unit\":\"hours\",\"n\":25,\"center\":15.562,\"score\":2.7977,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"share_of_opened/size_band:l/2026-05-01..2026-05-15\",\"value\":0.2598,\"unit\":\"share\",\"n\":127,\"center\":0.2391,\"score\":0.4145,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"median_first_review_wait_hours/size_band:xl/2026-05-01..2026-05-15\",\"value\":10.5194,\"unit\":\"hours\",\"n\":4,\"center\":8.3094,\"score\":0.3608,\"status\":\"too_few\",\"direction\":\"up\"},{\"id\":\"share_of_opened/size_band:xl/2026-05-01..2026-05-15\",\"value\":0.0472,\"unit\":\"share\",\"n\":127,\"center\":0.0588,\"score\":-0.2316,\"status\":\"usual\",\"direction\":\"down\"}]",
+        "is_error": false
+      }
+    },
+    {
+      "investigation_id": "1635cbd2081949f4834d593bf715d3ca",
+      "number": 3,
+      "content": {
+        "content": "[{\"id\":\"median_first_review_wait_hours/kind:docs_only/2026-05-01..2026-05-15\",\"value\":null,\"unit\":\"hours\",\"n\":0,\"center\":1.5849,\"score\":null,\"status\":\"too_few\",\"direction\":null},{\"id\":\"share_of_opened/kind:docs_only/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":127,\"center\":0.0496,\"score\":-0.9921,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"median_first_review_wait_hours/kind:touches_tests/2026-05-01..2026-05-15\",\"value\":24.0703,\"unit\":\"hours\",\"n\":24,\"center\":12.6286,\"score\":2.7419,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"share_of_opened/kind:touches_tests/2026-05-01..2026-05-15\",\"value\":0.3071,\"unit\":\"share\",\"n\":127,\"center\":0.2528,\"score\":1.0861,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"median_first_review_wait_hours/kind:other/2026-05-01..2026-05-15\",\"value\":7.4842,\"unit\":\"hours\",\"n\":53,\"center\":2.4986,\"score\":4.6196,\"status\":\"borderline\",\"direction\":\"up\"},{\"id\":\"share_of_opened/kind:other/2026-05-01..2026-05-15\",\"value\":0.6929,\"unit\":\"share\",\"n\":127,\"center\":0.7035,\"score\":-0.1502,\"status\":\"usual\",\"direction\":\"down\"}]",
+        "is_error": false
+      }
+    },
+    {
+      "investigation_id": "1635cbd2081949f4834d593bf715d3ca",
+      "number": 4,
+      "content": {
+        "content": "[{\"id\":\"median_first_review_wait_hours/author_group:new/2026-05-01..2026-05-15\",\"value\":68.6344,\"unit\":\"hours\",\"n\":15,\"center\":14.416,\"score\":4.5857,\"status\":\"borderline\",\"direction\":\"up\"},{\"id\":\"share_of_opened/author_group:new/2026-05-01..2026-05-15\",\"value\":0.3228,\"unit\":\"share\",\"n\":127,\"center\":0.1388,\"score\":3.6806,\"status\":\"borderline\",\"direction\":\"up\"},{\"id\":\"median_first_review_wait_hours/author_group:occasional/2026-05-01..2026-05-15\",\"value\":22.6112,\"unit\":\"hours\",\"n\":8,\"center\":22.0983,\"score\":0.0804,\"status\":\"too_few\",\"direction\":\"up\"},{\"id\":\"share_of_opened/author_group:occasional/2026-05-01..2026-05-15\",\"value\":0.0709,\"unit\":\"share\",\"n\":127,\"center\":0.0576,\"score\":0.2648,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"median_first_review_wait_hours/author_group:frequent/2026-05-01..2026-05-15\",\"value\":7.5293,\"unit\":\"hours\",\"n\":54,\"center\":2.8274,\"score\":4.1775,\"status\":\"borderline\",\"direction\":\"up\"},{\"id\":\"share_of_opened/author_group:frequent/2026-05-01..2026-05-15\",\"value\":0.6063,\"unit\":\"share\",\"n\":127,\"center\":0.7937,\"score\":-2.3606,\"status\":\"usual\",\"direction\":\"down\"}]",
+        "is_error": false
+      }
+    },
+    {
+      "investigation_id": "1635cbd2081949f4834d593bf715d3ca",
+      "number": 5,
+      "content": {
+        "content": "[{\"id\":\"reviews_done/reviewer:reviewer_a/2026-05-01..2026-05-15\",\"value\":7,\"unit\":\"count\",\"n\":7,\"center\":36.0,\"score\":-1.63,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"share_of_reviews/reviewer:reviewer_a/2026-05-01..2026-05-15\",\"value\":0.0814,\"unit\":\"share\",\"n\":86,\"center\":0.1631,\"score\":-1.6345,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"reviews_done/reviewer:reviewer_b/2026-05-01..2026-05-15\",\"value\":21,\"unit\":\"count\",\"n\":21,\"center\":36.5,\"score\":-0.615,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"share_of_reviews/reviewer:reviewer_b/2026-05-01..2026-05-15\",\"value\":0.2442,\"unit\":\"share\",\"n\":86,\"center\":0.2205,\"score\":0.326,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15\",\"value\":2,\"unit\":\"count\",\"n\":2,\"center\":33.0,\"score\":-5.9741,\"status\":\"unusual\",\"direction\":\"down\"},{\"id\":\"share_of_reviews/reviewer:reviewer_c/2026-05-01..2026-05-15\",\"value\":0.0233,\"unit\":\"share\",\"n\":86,\"center\":0.1568,\"score\":-2.6712,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"reviews_done/reviewer:reviewer_d/2026-05-01..2026-05-15\",\"value\":13,\"unit\":\"count\",\"n\":13,\"center\":37.0,\"score\":-0.9522,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"share_of_reviews/reviewer:reviewer_d/2026-05-01..2026-05-15\",\"value\":0.1512,\"unit\":\"share\",\"n\":86,\"center\":0.1542,\"score\":-0.0366,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"reviews_done/reviewer:reviewer_e/2026-05-01..2026-05-15\",\"value\":15,\"unit\":\"count\",\"n\":15,\"center\":19.5,\"score\":-0.7588,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"share_of_reviews/reviewer:reviewer_e/2026-05-01..2026-05-15\",\"value\":0.1744,\"unit\":\"share\",\"n\":86,\"center\":0.0762,\"score\":1.9651,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"reviews_done/reviewer:reviewer_f/2026-05-01..2026-05-15\",\"value\":3,\"unit\":\"count\",\"n\":3,\"center\":16.5,\"score\":-1.6556,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"share_of_reviews/reviewer:reviewer_f/2026-05-01..2026-05-15\",\"value\":0.0349,\"unit\":\"share\",\"n\":86,\"center\":0.0706,\"score\":-0.7144,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"reviews_done/reviewer:reviewer_g/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":14.0,\"score\":-0.8993,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"share_of_reviews/reviewer:reviewer_g/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0602,\"score\":-1.1695,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"reviews_done/reviewer:reviewer_h/2026-05-01..2026-05-15\",\"value\":4,\"unit\":\"count\",\"n\":4,\"center\":6.5,\"score\":-0.4818,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"share_of_reviews/reviewer:reviewer_h/2026-05-01..2026-05-15\",\"value\":0.0465,\"unit\":\"share\",\"n\":86,\"center\":0.0296,\"score\":0.339,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"reviews_done/reviewer:reviewer_i/2026-05-01..2026-05-15\",\"value\":4,\"unit\":\"count\",\"n\":4,\"center\":6.0,\"score\":-0.4497,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"share_of_reviews/reviewer:reviewer_i/2026-05-01..2026-05-15\",\"value\":0.0465,\"unit\":\"share\",\"n\":86,\"center\":0.0212,\"score\":0.5058,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"reviews_done/reviewer:reviewer_j/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":2.5,\"score\":-0.8333,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"share_of_reviews/reviewer:reviewer_j/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0105,\"score\":-0.2091,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"reviews_done/reviewer:reviewer_k/2026-05-01..2026-05-15\",\"value\":8,\"unit\":\"count\",\"n\":8,\"center\":5.5,\"score\":0.8333,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"share_of_reviews/reviewer:reviewer_k/2026-05-01..2026-05-15\",\"value\":0.093,\"unit\":\"share\",\"n\":86,\"center\":0.0277,\"score\":1.3057,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"reviews_done/reviewer:reviewer_l/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":3.0,\"score\":-0.6745,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"share_of_reviews/reviewer:reviewer_l/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0105,\"score\":-0.2098,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"reviews_done/reviewer:reviewer_m/2026-05-01..2026-05-15\",\"value\":3,\"unit\":\"count\",\"n\":3,\"center\":2.5,\"score\":0.1667,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"share_of_reviews/reviewer:reviewer_m/2026-05-01..2026-05-15\",\"value\":0.0349,\"unit\":\"share\",\"n\":86,\"center\":0.0095,\"score\":0.5081,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"reviews_done/reviewer:reviewer_n/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":2.0,\"score\":-0.6667,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"share_of_reviews/reviewer:reviewer_n/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0087,\"score\":-0.175,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"reviews_done/reviewer:reviewer_o/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.5,\"score\":-0.1667,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"share_of_reviews/reviewer:reviewer_o/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0019,\"score\":-0.0385,\"status\":\"usual\",\"direction\":\"down\"},{\"id\":\"reviews_done/reviewer:reviewer_p/2026-05-01..2026-05-15\",\"value\":1,\"unit\":\"count\",\"n\":1,\"center\":1.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_p/2026-05-01..2026-05-15\",\"value\":0.0116,\"unit\":\"share\",\"n\":86,\"center\":0.0035,\"score\":0.1621,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"reviews_done/reviewer:reviewer_q/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_q/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_r/2026-05-01..2026-05-15\",\"value\":1,\"unit\":\"count\",\"n\":1,\"center\":0.0,\"score\":0.3333,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"share_of_reviews/reviewer:reviewer_r/2026-05-01..2026-05-15\",\"value\":0.0116,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.2326,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"reviews_done/reviewer:reviewer_s/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_s/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_t/2026-05-01..2026-05-15\",\"value\":1,\"unit\":\"count\",\"n\":1,\"center\":0.0,\"score\":0.3333,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"share_of_reviews/reviewer:reviewer_t/2026-05-01..2026-05-15\",\"value\":0.0116,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.2326,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"reviews_done/reviewer:reviewer_u/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_u/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_v/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_v/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_w/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_w/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_x/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_x/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_y/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_y/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_z/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_z/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_aa/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_aa/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_ab/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_ab/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_ac/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_ac/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_ad/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_ad/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_ae/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_ae/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_af/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_af/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_ag/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_ag/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_ah/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_ah/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_ai/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_ai/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_aj/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_aj/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_ak/2026-05-01..2026-05-15\",\"value\":0,\"unit\":\"count\",\"n\":0,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"share_of_reviews/reviewer:reviewer_ak/2026-05-01..2026-05-15\",\"value\":0.0,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.0,\"status\":\"usual\",\"direction\":null},{\"id\":\"reviews_done/reviewer:reviewer_al/2026-05-01..2026-05-15\",\"value\":2,\"unit\":\"count\",\"n\":2,\"center\":0.0,\"score\":0.6667,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"share_of_reviews/reviewer:reviewer_al/2026-05-01..2026-05-15\",\"value\":0.0233,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.4651,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"reviews_done/reviewer:reviewer_am/2026-05-01..2026-05-15\",\"value\":1,\"unit\":\"count\",\"n\":1,\"center\":0.0,\"score\":0.3333,\"status\":\"usual\",\"direction\":\"up\"},{\"id\":\"share_of_reviews/reviewer:reviewer_am/2026-05-01..2026-05-15\",\"value\":0.0116,\"unit\":\"share\",\"n\":86,\"center\":0.0,\"score\":0.2326,\"status\":\"usual\",\"direction\":\"up\"}]",
+        "is_error": false
+      }
+    },
+    {
+      "investigation_id": "1635cbd2081949f4834d593bf715d3ca",
+      "number": 6,
+      "content": {
+        "content": "[{\"id\":\"median_first_review_wait_hours/all:all/2026-05-01..2026-05-15\",\"value\":15.8469,\"unit\":\"hours\",\"n\":77,\"center\":4.0594,\"score\":11.7876,\"status\":\"unusual\",\"direction\":\"up\"},{\"id\":\"median_first_review_wait_hours/all:all/2026-01-09..2026-01-23\",\"value\":4.9747,\"unit\":\"hours\",\"n\":203},{\"id\":\"median_first_review_wait_hours/all:all/2026-01-23..2026-02-06\",\"value\":2.9011,\"unit\":\"hours\",\"n\":171},{\"id\":\"median_first_review_wait_hours/all:all/2026-02-06..2026-02-20\",\"value\":2.4575,\"unit\":\"hours\",\"n\":171},{\"id\":\"median_first_review_wait_hours/all:all/2026-02-20..2026-03-06\",\"value\":4.3994,\"unit\":\"hours\",\"n\":151},{\"id\":\"median_first_review_wait_hours/all:all/2026-03-06..2026-03-20\",\"value\":6.469,\"unit\":\"hours\",\"n\":132},{\"id\":\"median_first_review_wait_hours/all:all/2026-03-20..2026-04-03\",\"value\":4.1426,\"unit\":\"hours\",\"n\":144},{\"id\":\"median_first_review_wait_hours/all:all/2026-04-03..2026-04-17\",\"value\":3.9761,\"unit\":\"hours\",\"n\":136},{\"id\":\"median_first_review_wait_hours/all:all/2026-04-17..2026-05-01\",\"value\":3.7192,\"unit\":\"hours\",\"n\":91}]",
+        "is_error": false
+      }
+    },
+    {
+      "investigation_id": "1635cbd2081949f4834d593bf715d3ca",
+      "number": 7,
+      "content": {
+        "text": "",
+        "calls": [
+          {
+            "tool": "submit_report",
+            "input": {
+              "summary": "The median wait for a first review jumped to {{fact:median_first_review_wait_hours/all:all/2026-05-01..2026-05-15}}, against a usual {{center:median_first_review_wait_hours/all:all/2026-05-01..2026-05-15}}. The history shows this is a sudden spike: the last baseline period was {{fact:median_first_review_wait_hours/all:all/2026-04-17..2026-05-01}}, so it is not a slow drift. Reviewer_c did {{fact:reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15}} reviews, against a usual {{center:reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15}}, while the other reviewers stayed within their usual range. Medium-sized pull requests were the size band that slowed: their wait was {{fact:median_first_review_wait_hours/size_band:m/2026-05-01..2026-05-15}}, against a usual {{center:median_first_review_wait_hours/size_band:m/2026-05-01..2026-05-15}}.",
+              "checks": [
+                {
+                  "cause": "one_reviewer_stepped_back",
+                  "verdict": "supported",
+                  "reason": "Reviewer_c's review pairs fell to {{fact:reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15}}, against a usual {{center:reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15}}, which is unusual. Reviewer_b in the same split stayed usual at {{fact:reviews_done/reviewer:reviewer_b/2026-05-01..2026-05-15}}.",
+                  "fact_ids": [
+                    "reviews_done/reviewer:reviewer_c/2026-05-01..2026-05-15",
+                    "reviews_done/reviewer:reviewer_b/2026-05-01..2026-05-15"
+                  ]
+                },
+                {
+                  "cause": "one_group_got_slower",
+                  "verdict": "supported",
+                  "reason": "Medium pull requests waited {{fact:median_first_review_wait_hours/size_band:m/2026-05-01..2026-05-15}} for a first review, which is unusual and up. Small pull requests stayed usual at {{fact:median_first_review_wait_hours/size_band:s/2026-05-01..2026-05-15}}.",
+                  "fact_ids": [
+                    "median_first_review_wait_hours/size_band:m/2026-05-01..2026-05-15",
+                    "median_first_review_wait_hours/size_band:s/2026-05-01..2026-05-15"
+                  ]
+                },
+                {
+                  "cause": "mix_shifted",
+                  "verdict": "still_possible",
+                  "reason": "New authors opened {{fact:share_of_opened/author_group:new/2026-05-01..2026-05-15}} of pull requests, against a usual {{center:share_of_opened/author_group:new/2026-05-01..2026-05-15}}, and their usual wait is longer than the period's. But that share is only borderline, and no group's share is unusual.",
+                  "fact_ids": [
+                    "share_of_opened/author_group:new/2026-05-01..2026-05-15",
+                    "share_of_opened/size_band:m/2026-05-01..2026-05-15"
+                  ]
+                },
+                {
+                  "cause": "more_prs_arrived",
+                  "verdict": "ruled_out",
+                  "reason": "Pull requests opened fell to {{fact:prs_opened/all:all/2026-05-01..2026-05-15}}, which moved the other way and is judged usual.",
+                  "fact_ids": [
+                    "prs_opened/all:all/2026-05-01..2026-05-15"
+                  ]
+                },
+                {
+                  "cause": "less_review_done",
+                  "verdict": "ruled_out",
+                  "reason": "For the whole period, reviews done ({{fact:reviews_done/all:all/2026-05-01..2026-05-15}}) and active reviewers ({{fact:active_reviewers/all:all/2026-05-01..2026-05-15}}) are both judged usual.",
+                  "fact_ids": [
+                    "reviews_done/all:all/2026-05-01..2026-05-15",
+                    "active_reviewers/all:all/2026-05-01..2026-05-15"
+                  ]
+                },
+                {
+                  "cause": "bots_reviewed_instead",
+                  "verdict": "ruled_out",
+                  "reason": "The bot review share was {{fact:bot_review_share/all:all/2026-05-01..2026-05-15}}, which is usual.",
+                  "fact_ids": [
+                    "bot_review_share/all:all/2026-05-01..2026-05-15"
+                  ]
+                },
+                {
+                  "cause": "team_did_less_overall",
+                  "verdict": "ruled_out",
+                  "reason": "Pull requests merged ({{fact:prs_merged/all:all/2026-05-01..2026-05-15}}) and issues closed ({{fact:issues_closed/all:all/2026-05-01..2026-05-15}}) are both judged usual.",
+                  "fact_ids": [
+                    "prs_merged/all:all/2026-05-01..2026-05-15",
+                    "issues_closed/all:all/2026-05-01..2026-05-15"
+                  ]
+                },
+                {
+                  "cause": "sample_too_small",
+                  "verdict": "ruled_out",
+                  "reason": "The whole-period wait has a sample of {{n:median_first_review_wait_hours/all:all/2026-05-01..2026-05-15}} and is judged unusual, not too_few.",
+                  "fact_ids": [
+                    "median_first_review_wait_hours/all:all/2026-05-01..2026-05-15"
+                  ]
+                }
+              ],
+              "likely_cause": "one_reviewer_stepped_back",
+              "meaning": "The longer first-review wait goes with a sharp drop in reviews from one of the team's main reviewers, and medium pull requests waited longest. The review load does not seem to have moved to others, and the share of pull requests merged without review rose to {{fact:unreviewed_merge_share/all:all/2026-05-01..2026-05-15}}, a borderline-high value that is still judged usual.",
+              "actions": [
+                "Check whether reviewer_c is away, and if so, hand their usual review areas to named backups.",
+                "Triage medium-sized pull requests and those from new authors first, until first-review waits are back near {{center:median_first_review_wait_hours/all:all/2026-05-01..2026-05-15}}.",
+                "Keep an eye on the share of pull requests merged without review, now {{fact:unreviewed_merge_share/all:all/2026-05-01..2026-05-15}}."
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "investigation_id": "1635cbd2081949f4834d593bf715d3ca",
+      "number": 8,
+      "content": {
+        "content": null,
+        "is_error": false,
+        "checker_errors": []
+      }
+    }
+  ]
+}

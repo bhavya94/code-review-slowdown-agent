@@ -1,6 +1,8 @@
 """What is set up, and the bundled repositories: with no token, a sync of one loads its snapshot."""
 
 import asyncio
+import json
+import sqlite3
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -71,3 +73,15 @@ async def test_with_no_token_another_repository_keeps_the_clear_error(tmp_path: 
     assert reply.status_code == 503
     assert reply.json()["error"] == {"code": "token_missing", "details": {},
                                      "message": "Set GITHUB_TOKEN: the sync reads GitHub with it."}  # fmt: skip
+
+
+async def test_each_bundled_repository_loads_with_its_stored_report(tmp_path: Path) -> None:
+    database = tmp_path / "review_health.db"
+    async with service(database, {}) as client:
+        for repo in BUNDLED:
+            assert (await client.post(f"/v1/repos/{repo}/sync")).json()["status"] == "done"
+    db = sqlite3.connect(database)
+    rows = db.execute("SELECT repo, model, status, report FROM investigations").fetchall()
+    db.close()
+    runs = sorted((repo, model, status, json.loads(report)["run"]["kind"]) for repo, model, status, report in rows)
+    assert runs == [(repo, "claude-opus-5-5", "done", "model") for repo in BUNDLED]  # one real report each
