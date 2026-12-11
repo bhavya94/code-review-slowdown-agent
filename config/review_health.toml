@@ -2,8 +2,8 @@
 
 [bots]
 # Accounts that are bots but that GitHub reports as users. A login ending in "[bot]",
-# and an account of type Bot, are bots already.
-extra_logins = []
+# and an account of type Bot, are bots already. A snapshot export applies this list too.
+extra_logins = ["zaniebot"]  # opens many small pull requests, and only ever comments in reviews
 
 [paths]
 # Regular expressions, matched against each changed file path.

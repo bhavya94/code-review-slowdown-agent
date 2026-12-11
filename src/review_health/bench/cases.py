@@ -32,6 +32,21 @@ def bench_periods(state: SyncState, last_end: date, days: int) -> list[Period]:
     return found[::-1]
 
 
+FIT_WAITS, FIT_PERIODS = 10, 8
+"""A repository fits the bench when at least 8 of its bench periods hold 10 or more first-review waits."""
+
+
+async def fitness(history: History, config: BenchConfig, repo: str) -> tuple[int, int]:
+    """How many of the repository's bench periods hold at least `FIT_WAITS` first-review waits, and how many it has.
+    It reads counts only, never a judgment, so it may look at a held-out repository before the freeze."""
+    periods = bench_periods(await history.state(repo), config.last_end, config.period_days)
+    enough = 0
+    for period in periods:
+        records, _ = await history.window(repo, period)
+        enough += SIGNALS[WAIT](period, records).n >= FIT_WAITS
+    return enough, len(periods)
+
+
 def quiet(finding: Finding) -> bool:
     """No signal is unusual. A plant then shows what the bench planted, not a real event."""
     return all(entry.status != "unusual" for entry in finding.signals)
