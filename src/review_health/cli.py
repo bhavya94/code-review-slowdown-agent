@@ -18,7 +18,7 @@ from review_health.agent.confidence import TABLE, ConfidenceTable
 from review_health.agent.investigation_file import InvestigationFile
 from review_health.agent.prompt import PROMPT_VERSION
 from review_health.api.app import create_app
-from review_health.bench import cases, confidence, evals, gate
+from review_health.bench import broken, cases, confidence, evals, gate
 from review_health.bench.config import SETS, BenchConfig, HeldOutClosed
 from review_health.bench.detection import MOST_FLAGS, DetectorScores, choose, flagged, sweep
 from review_health.bench.history import History
@@ -78,6 +78,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     benches.add_parser("confidence", help="fit the confidence table on the tuning runs, and write it")
     benches.add_parser("table", help="every score of every open set, as one table, with no model")
     benches.add_parser("evals", help="write config/evals.json: the held-out figures that the page's Evals tab shows")
+    benches.add_parser("broken", help="write bench/judge/broken.jsonl: good reports, each broken on purpose, by code")
     gated = benches.add_parser("gate", help="compare every score with bench/baseline.json; exit 1 if one fell")
     gated.add_argument("--update", action="store_true", help="write the current scores as the new baseline")
     paid = benches.add_parser("run", help="the one paid command: the real model on a set's drawn cases")
@@ -112,6 +113,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit(asyncio.run(_gate(settings, args.update)))
     elif args.command == "bench" and args.action == "confidence":
         raise SystemExit(_confidence(settings))
+    elif args.command == "bench" and args.action == "broken":
+        raise SystemExit(_broken())
     elif args.command == "bench" and args.action == "run":
         raise SystemExit(asyncio.run(_run(settings, args.name, args.budget, args.model, args.repeat)))
     elif args.command == "bench" and args.action == "score":
@@ -479,6 +482,20 @@ async def _run(settings: Settings, name: str, budget: float, model_id: str | Non
     total = sum(run["run"]["cost_usd"] for run in read_runs(path))
     stop = f" Stopped before {runner.stopped_at.id}: it could pass the budget." if runner.stopped_at else ""
     print(f"Spent ${runner.spent:.3f} now; ${total:.3f} on every stored run.{stop}")
+    return 0
+
+
+def _broken() -> int:
+    """Break good reports on purpose, by code, and write them with the line each should fail. No model runs."""
+    config = BenchConfig.load()
+    runs = read_runs(config.root / "runs.jsonl")
+    built = broken.build(runs, config.seed)
+    broken.write(built)
+    print(f"Wrote {len(built)} broken reports to {broken.BROKEN.relative_to(config.root.parent)}, from "
+          f"{len(broken.sources(runs))} first runs of {broken.SOURCE_MODEL} whose first report passed the "
+          "checker:")  # fmt: skip
+    for kind, (_, line) in broken.BREAKS.items():
+        print(f"  {kind:<24}should fail {line:<12}{sum(item['break'] == kind for item in built)}")
     return 0
 
 
