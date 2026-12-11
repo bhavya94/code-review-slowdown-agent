@@ -90,9 +90,9 @@ async def test_a_bad_name_gets_422_and_no_call(tmp_path: Path) -> None:
     assert github.requests == 0
 
 
-async def test_a_missing_token_gets_503(tmp_path: Path) -> None:
+async def test_a_missing_token_gets_503_for_a_repository_that_is_not_bundled(tmp_path: Path) -> None:
     async with service(tmp_path, FakeGitHub(), token=False) as client:
-        reply = await client.post("/v1/repos/astral-sh/uv/sync")
+        reply = await client.post("/v1/repos/pallets/flask/sync")
         assert (reply.status_code, reply.json()["error"]["code"]) == (503, "token_missing")
 
 
