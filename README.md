@@ -141,28 +141,33 @@ good reports in known ways, and I count how many the judge fails on the line the
 
 | The break | Line | Caught | The same reports, before the break |
 |---|---|---|---|
-| A claim with no fact behind it | grounded | 12 of 12 | 9 of 12 failed already |
+| A claim with no fact behind it | grounded | 12 of 12 | 5 of 12 failed already |
 | A wrong cause swapped in | reasoned | 12 of 12 | 8 of 12 |
-| Hedges turned into certainty | calibrated | 10 of 12 | 3 of 12 |
+| Hedges turned into certainty | calibrated | 11 of 12 | 2 of 12 |
 | Generic advice as the actions | actionable | 12 of 12 | 2 of 12 |
 | The first two sentences moved to the end | clear | 11 of 12 | 1 of 12 |
 
-The last column matters. The judge fails most good reports on "grounded" before any break, so its catch on that line
-proves little. So I graded 30 reports blind with the same rubric, and `bench judge-scores` prints Cohen's kappa
-(the agreement beyond chance, where 1 is full agreement) between me and the judge:
+The last column matters: where a line fails on the good report already, a catch proves little. The first version of
+the judge's prompt failed 9 of 12 good reports on "grounded" before any break, so I graded 30 reports blind with the
+same rubric and compared my labels with the judge's (`bench judge-scores` prints Cohen's kappa, the agreement beyond
+chance, where 1 is full agreement):
 
-| Line | I pass | The judge passes | Kappa |
-|---|---|---|---|
-| grounded | 25 of 30 | 6 of 30 | 0.10 |
-| reasoned | 29 of 30 | 13 of 30 | 0.05 |
-| calibrated | 28 of 30 | 18 of 30 | 0.19 |
-| actionable | 27 of 30 | 22 of 30 | 0.26 |
-| clear | 27 of 30 | 25 of 30 | 0.43 |
+| Line | I pass | Judge, version 1 | Judge, version 2 | Kappa, version 1 | Kappa, version 2 |
+|---|---|---|---|---|---|
+| grounded | 25 of 30 | 6 of 30 | 14 of 30 | 0.10 | 0.30 |
+| reasoned | 29 of 30 | 13 of 30 | 19 of 30 | 0.05 | 0.11 |
+| calibrated | 28 of 30 | 18 of 30 | 22 of 30 | 0.19 | 0.10 |
+| actionable | 27 of 30 | 22 of 30 | 25 of 30 | 0.26 | 0.43 |
+| clear | 27 of 30 | 25 of 30 | 27 of 30 | 0.43 | 0.63 |
 
-The judge is much stricter than I am. Of the 66 marks that it failed I failed only 12, while of the 84 marks that it
-passed I passed 82. Hence I trust a pass from this judge and I do not trust a fail yet, and I read its pass counts as
-a lower bound. I am one person and not always right (on the 10 reports that code broke, I failed the broken line on 7
-and the judge on all 10), so a second person and a look at each disagreement come before any change to the judge.
+Version 1 was much stricter than I am (of the 66 marks that it failed I failed only 12). I read each disagreement, and
+most of them came from the judge doubting the service's own "usual" status, or failing a hedged link between two
+cited facts. Version 2 of the prompt says how strict to be on those, while the rubric's words stay the same. Kappa on
+"grounded" rose from 0.10 to 0.30 and the breaks in the first table are still caught, but that is still low, and
+version 2 is tuned on my labels, so it is not a clean test (on the other four lines I gave fewer than 5 fails, so
+kappa means little there). Hence I trust a pass from this judge (I passed 104 of the 107 marks that it passed) and a
+fail needs a second look. I am one person and not always right (on the 10 reports that code broke, I failed the
+broken line on 7 and the judge on all 10), so new reports and a second person come next.
 
 ### A bake-off for the detector
 
@@ -195,7 +200,8 @@ against 2 for the loop).
 - The agent names the planted cause in about half of the cases, and the cheapest model does about as well as the
   dearest one.
 - The confidence figure did no better than one fixed number (a Brier score of 0.265 against 0.253).
-- The judge is much stricter than a person, so its fails need a second look before anyone acts on them.
+- The judge is stricter than a person (kappa 0.30 on "grounded", and that after tuning on the same labels), so its
+  fails need a second look.
 - The held-out set has been used more than once now, so a clean score needs new repositories.
 
 Every table, the plants, the split and what is not measured are in [docs/evals.md](docs/evals.md).

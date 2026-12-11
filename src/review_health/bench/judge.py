@@ -24,7 +24,7 @@ from review_health.config import Price
 
 JUDGE = BENCH / "judge"  # the rubric, the judge's settings, and what it writes
 PROMPT = Path(__file__).with_name("judge_prompt.md").read_text()
-JUDGE_PROMPT_VERSION = "1"  # part of a grade's identity: change it with any change to the prompt, rubric or tool
+JUDGE_PROMPT_VERSION = "2"  # part of a grade's identity: change it with any change to the prompt, rubric or tool
 QUOTE = re.compile(r'"([^"]+)"')
 RETRY = ("Your last answer was not accepted: {problems}. Call {tool} once, with all five lines. Each reason must quote "
          "the report's own words in double quotes, exactly as the report writes them.")  # fmt: skip

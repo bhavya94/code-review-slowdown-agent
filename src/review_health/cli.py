@@ -434,7 +434,7 @@ async def _evals(settings: Settings) -> int:
         print(closed)
         return 2
     model, first, second = _judged()
-    judge = judge_scores.summary(model, first, second, _human(first)) if first else None
+    judge = judge_scores.summary(model, first, second, _human(first), _human_before(model)) if first else None
     summary = evals.summary(found, read_runs(BenchConfig.load().root / "runs.jsonl"), judge, _ablation())
     evals.write(summary)
     print(f"Wrote {evals.EVALS.name}: the {evals.SET} set, prompt version {summary['prompt_version']}.")
@@ -660,6 +660,12 @@ def _human(first: dict[tuple[object, ...], dict[str, Any]]) -> dict[str, judge_s
     return judge_scores.human(judge_scores.read_labels(judge_scores.LABELS, key), key, first)
 
 
+def _human_before(model: str) -> dict[str, judge_scores.Agreement] | None:
+    """The person against the judge's prompt version before this one, or None when it has no grades or no labels."""
+    earlier = judge_scores.graded(read_grades(), model, 1, judge_scores.BEFORE)
+    return _human(earlier) if earlier else None
+
+
 def _judge_scores() -> int:
     """`bench judge-scores`: what the judge says of the stored and broken reports, and of itself. No model runs."""
     config = BenchConfig.load()
@@ -699,6 +705,17 @@ def _judge_scores() -> int:
     labelled = sum(human[LINES[0]].table)
     print(f"\nHuman labels against the judge, on {labelled} labelled reports that the judge graded. The table counts "
           "(person, judge): pass-pass, pass-fail, fail-pass, fail-fail.")  # fmt: skip
+    _print_agreement(human)
+    before = _human_before(model)
+    if before:
+        print(f"\nThe same labels against judge prompt version {judge_scores.BEFORE}. The person's labels shaped "
+              f"version {JUDGE_PROMPT_VERSION}, so its kappa above is not a clean test.")  # fmt: skip
+        _print_agreement(before)
+    return 0
+
+
+def _print_agreement(human: dict[str, judge_scores.Agreement]) -> None:
+    """One row for each rubric line: the table, the raw agreement, and kappa with its interval."""
     for line, agreed in human.items():
         kappa = "-" if agreed.kappa is None else f"{agreed.kappa:.2f}"
         bounds = "" if agreed.low is None else f" [{agreed.low:.2f}, {agreed.high:.2f}]"
@@ -706,7 +723,6 @@ def _judge_scores() -> int:
         raw = "-" if agreed.raw is None else f"{agreed.raw:.2f}"
         print(f"  {line:<12}{' '.join(f'{count:>3}' for count in agreed.table)}   agreement {raw}   kappa "
               f"{kappa}{bounds}{note}")  # fmt: skip
-    return 0
 
 
 def _judge_sample(out: Path) -> int:

@@ -875,41 +875,53 @@ cost. But they pass the checker less often on the first try.</p><h4>Why the resu
 <li>Itself: the judge grades 40 reports a second time. We count how often it gives the same grade.</li>
 <li>A person: a person grades 30 blind reports with the same rubric. The command then prints Cohen's kappa for each line.</li></ul>
 <p class="label">real output · uv run review-health bench judge-scores</p>
-<pre class="out">The broken reports: failed on the line the break should fail (the catch rate); the same reports unbroken,
+<pre class="out">The judge: claude-sonnet-5-5, judge prompt version 2. 195 reports graded once, 40 of them twice; 0 grades failed.
+
+The broken reports: failed on the line the break should fail (the catch rate); the same reports unbroken,
 failed on that line already; and the other lines the judge failed on the broken ones.
   kind                   line        caught          unbroken, failed already
-  unsupported_claim      grounded    1.00 (12/12)    0.75 (9/12)
+  unsupported_claim      grounded    1.00 (12/12)    0.42 (5/12)
   wrong_cause            reasoned    1.00 (12/12)    0.67 (8/12)
-  certain_wording        calibrated  0.83 (10/12)    0.25 (3/12)
+  certain_wording        calibrated  0.92 (11/12)    0.17 (2/12)
   generic_actions        actionable  1.00 (12/12)    0.17 (2/12)
   first_sentences_moved  clear       0.92 (11/12)    0.08 (1/12)
 
 Self-agreement: the reports graded twice that got the same grade both times.
-  grounded    1.00 (40/40)
-  reasoned    0.78 (31/40)
-  calibrated  0.90 (36/40)
-  actionable  0.88 (35/40)
-  clear       0.93 (37/40)
+  grounded    0.93 (37/40)
+  reasoned    0.95 (38/40)
+  calibrated  0.95 (38/40)
+  actionable  0.93 (37/40)
+  clear       1.00 (40/40)
 
 Human labels against the judge, on 30 labelled reports that the judge graded.
 The table counts (person, judge): pass-pass, pass-fail, fail-pass, fail-fail.
+  grounded     14  11   0   5   agreement 0.63   kappa 0.30
+  reasoned     19  10   0   1   agreement 0.67   kappa 0.11
+  calibrated   21   7   1   1   agreement 0.73   kappa 0.10
+  actionable   24   3   1   2   agreement 0.87   kappa 0.43
+  clear        26   1   1   2   agreement 0.93   kappa 0.63
+
+The same labels against judge prompt version 1. The person's labels shaped version 2,
+so its kappa above is not a clean test.
   grounded      6  19   0   5   agreement 0.37   kappa 0.10
   reasoned     13  16   0   1   agreement 0.47   kappa 0.05
   calibrated   18  10   0   2   agreement 0.67   kappa 0.19
   actionable   21   6   1   2   agreement 0.77   kappa 0.26
   clear        24   3   1   2   agreement 0.87   kappa 0.43</pre>
-<ul class="plain"><li>Read the last column first. The judge fails 9 of 12 good reports on "grounded" before any break. So its 12 of 12 on that line proves little.</li>
-<li>Three breaks are caught far above that base rate: certain wording, generic actions and moved sentences.</li>
-<li>The tables above leave out the intervals that the command prints. With 12 reports for each kind, they are wide.</li>
-<li>The judge fails most real reports on "grounded". Either the reports claim things that no fact shows, or the judge is too strict. The person's labels say the judge is too strict.</li></ul>
-<h4>What the person's labels show</h4>
-<ul class="plain"><li>Kappa is the agreement beyond what chance gives. 1 is full agreement, and 0 is chance. On "grounded" it is 0.10, with a 90% interval of 0.02 to 0.20.</li>
-<li>On the other four lines, the person gave fewer than 5 fails. Kappa means little there, so read the counts.</li>
-<li>The two differ in one direction. Over the five lines the judge failed 66 marks, and the person failed 12 of them. The judge passed 84 marks, and the person passed 82 of them.</li>
-<li>So a pass from this judge holds for a person, and a fail often does not. Its pass shares are a lower bound, not a quality score.</li>
+<ul class="plain"><li>The tables above leave out the intervals that the command prints. With 12 reports for each kind, they are wide.</li>
+<li>Read the last column of the first table. A catch proves little where the good report fails that line already. This is still so for a wrong cause: 8 of 12.</li>
+<li>Kappa is the agreement beyond what chance gives. 1 is full agreement, and 0 is chance.</li></ul>
+<h4>How the person's labels changed the judge</h4>
+<ul class="plain"><li>Version 1 of the judge's prompt failed 9 of 12 good reports on "grounded". Its kappa with the person on that line was 0.10.</li>
+<li>The two differed in one direction. Version 1 failed 66 marks, and the person failed 12 of them.</li>
+<li>Most disagreements had one of two causes. The judge doubted the service's own status of a fact. Or it failed a hedged link between two cited facts.</li>
+<li>Version 2 of the prompt says how strict to be in those cases. The rubric's words did not change.</li>
+<li>With version 2, kappa on "grounded" is 0.30, with a 90% interval of 0.11 to 0.52. The judge still catches 11 or 12 of 12 broken reports of each kind.</li>
+<li>That kappa is not a clean test, because version 2 is tuned on the same labels. On the other four lines the person gave fewer than 5 fails, so kappa means little there.</li>
+<li>So a pass from this judge holds for a person: the person passed 104 of the 107 marks that it passed. A fail needs a second look.</li>
 <li>The person is not always right. Code broke 10 of the 30 reports on purpose. The person failed the broken line on 7 of them, and the judge on all 10.</li>
-<li>Two of the 30 reports lost their blinding: the person asked about a planted sentence during the labelling. Without them, kappa on "grounded" is 0.06.</li>
-<li>One person labelled. A second person, and a look at each disagreement, come before any change to the judge's prompt.</li></ul>
+<li>Two of the 30 reports lost their blinding: the person asked about a planted sentence during the labelling.</li>
+<li>Next: new reports, a second person, and the baseline of each cited fact in what the judge reads.</li></ul>
 <h4>What is weak, and what comes next</h4><p>This is the ranked list from <code>NOTES.md</code>, each item with the bench count behind it.</p>
 <ol>
   <li><strong>Tighten the rule for <code>one_group_got_slower</code>.</strong> 16 of the 31 wrong answers name it. In

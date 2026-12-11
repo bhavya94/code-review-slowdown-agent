@@ -15,12 +15,19 @@ const name = (line) => line[0].toUpperCase() + line.slice(1);
 const pendingBox = (text) => el("div", { class: "pending" }, el("b", { text: "pending" }), text);
 const table = (heads, rows) => el("table", {}, el("tr", {}, heads.map((h) => el("th", { text: h }))), rows.map((row) => el("tr", {}, row.map((v) => el("td", { text: v })))));
 
-/** A person against the judge, line by line: the passes of each, the reports with the same grade, and kappa. */
-function agreed(H, reading) {
-  const rows = Object.entries(H);
+/** A person against the judge, line by line: the passes of each, the reports with the same grade, and kappa. When
+ * an earlier version of the judge's prompt was scored on the same labels, its passes and its kappa sit beside. */
+function agreed(H, reading, before) {
+  const rows = Object.entries(H), was = before ? before.lines : null, v = before ? `v${Number(before.prompt_version) + 1}` : "";
   const few = rows.find(([, row]) => row.note);
-  return [table(["Line", "I pass", "Judge passes", "Same grade", "Kappa"], rows.map(([line, row]) => [name(line), row.person, row.judge, row.same, row.kappa + (row.note ? " *" : "")])),
+  const heads = was ? ["Line", "I pass", `Judge, v${before.prompt_version}`, `Judge, ${v}`, `Kappa, v${before.prompt_version}`, `Kappa, ${v}`]
+    : ["Line", "I pass", "Judge passes", "Same grade", "Kappa"];
+  const cells = ([line, row]) => was
+    ? [name(line), row.person, was[line].judge, row.judge, was[line].kappa.split(" ")[0], row.kappa + (row.note ? " *" : "")]
+    : [name(line), row.person, row.judge, row.same, row.kappa + (row.note ? " *" : "")];
+  return [table(heads, rows.map(cells)),
     el("p", { class: "jfine", text: "I graded 30 reports blind, with the same rubric. Kappa is the agreement beyond what chance gives: 1 is full agreement and 0 is chance, with a 90% interval in brackets." + (few ? ` * ${few[1].note}.` : "") }),
+    was ? el("p", { class: "jfine", text: `I wrote ${v} of the judge's prompt after reading where v${before.prompt_version} and I differed. So ${v} is tuned on these labels, and its kappa is not a clean test.` }) : null,
     reading ? el("p", { class: "reading", text: reading }) : null];
 }
 
@@ -33,7 +40,7 @@ function judge(J) {
   const writers = Object.keys(J.pass);
   const again = J.self_agreement.status === "pending" ? pendingBox("The same reports, graded twice.")
     : table(["Line", "Same grade twice"], Object.entries(J.self_agreement).map(([line, same]) => [name(line), same]));
-  const person = J.human.status === "pending" ? pendingBox("A person grades 30 blind reports with the same rubric. Cohen's kappa for each line goes here.") : agreed(J.human, J.human_reading);
+  const person = J.human.status === "pending" ? pendingBox("A person grades 30 blind reports with the same rubric. Cohen's kappa for each line goes here.") : agreed(J.human, J.human_reading, J.human_before);
   return el("div", { class: "tile e12" }, head,
     el("p", { class: "jlede", text: "A cause label is not enough, the wording is what a reader acts on. So a second model (the \"judge\") grades every report on five lines, each pass or fail. A judge is one more model that can be wrong, hence I test it before I trust it." }),
     el("div", { class: "rubrow" }, RUBRIC.map(([line, means]) => el("div", {}, el("b", { text: name(line) }), means))),

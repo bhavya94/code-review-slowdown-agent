@@ -13,6 +13,7 @@ from review_health.agent.confidence import TABLE
 from review_health.agent.prompt import PROMPT_VERSION
 from review_health.bench.gate import Measured
 from review_health.bench.judge import LINES
+from review_health.bench.judge_scores import BEFORE
 from review_health.bench.stats import Share
 
 EVALS = TABLE.with_name("evals.json")  # beside config/confidence.json
@@ -95,7 +96,7 @@ def _judge(judge: dict[str, Any] | None) -> dict[str, Any]:
     """The judge's figures as text. Its grades are of every stored first report, not only the held-out set's."""
     if judge is None:
         return {"status": "pending"}
-    again, people = judge["self_agreement"], judge["human"]
+    again, people, earlier = judge["self_agreement"], judge["human"], judge.get("human_before")
     pending = {"status": "pending"}
     return {
         "model": judge["model"],
@@ -110,6 +111,8 @@ def _judge(judge: dict[str, Any] | None) -> dict[str, Any]:
         else pending,
         "human": {line: _human(row) for line, row in people.items()} if people is not None else pending,
         "human_reading": _reading(people) if people is not None else "",
+        "human_before": {"prompt_version": BEFORE, "lines": {line: _human(row) for line, row in earlier.items()}}
+        if earlier else None,
     }  # fmt: skip
 
 
