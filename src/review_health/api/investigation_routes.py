@@ -4,14 +4,14 @@ import json
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from review_health.agent.render import shown, shown_in_evidence, thousands
 from review_health.api.errors import ApiError, documented
 from review_health.api.finding_routes import From, To, not_covered, period_of
-from review_health.api.sync_routes import repo_name
+from review_health.api.sync_routes import repo_name, same_origin
 from review_health.finding.service import NotCovered
 from review_health.store.records import Investigation, StepRecord, TranscriptEntry, to_text
 
@@ -36,8 +36,8 @@ class InvestigationReply(BaseModel):
     transcript: list[dict[str, Any]]
 
 
-@router.post("/v1/repos/{owner}/{repo}/review-health/investigations",
-             responses=documented(409, 422) | {200: {"model": InvestigationReply},
+@router.post("/v1/repos/{owner}/{repo}/review-health/investigations", dependencies=[Depends(same_origin)],
+             responses=documented(403, 409, 422) | {200: {"model": InvestigationReply},
                                                202: {"description": "A new run: its id, status and link"}})  # fmt: skip
 async def start_investigation(owner: str, repo: str, start: From, end: To, request: Request) -> JSONResponse:
     """202 for a new run, which goes on in the background. 200 with the stored investigation while it runs, or once
