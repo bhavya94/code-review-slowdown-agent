@@ -22,7 +22,7 @@ make test && make lint && make bench
 
 Put them in a `.env` file, which git ignores. Then start the service with `uv run --env-file .env review-health serve`.
 
-The README says what each command shows, and how to point the service at your own repository.
+The README says what each command shows. `docs/running.md` says how to point the service at your own repository.
 
 ## 2. A tour of the architecture
 

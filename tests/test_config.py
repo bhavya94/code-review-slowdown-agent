@@ -33,9 +33,9 @@ def _project_files() -> list[Path]:
     return files
 
 
-def test_no_file_holds_a_string_that_the_readme_secret_scan_matches() -> None:
-    """Runs the README's own pattern over the project's files. It needs no git, so it also runs in an exported copy."""
-    pattern = re.search(r"^P='(.+)'$", (ROOT / "README.md").read_text(), re.MULTILINE)
+def test_no_file_holds_a_string_that_the_documented_secret_scan_matches() -> None:
+    """Runs the documented pattern over the project's files. It needs no git, so it also runs in an exported copy."""
+    pattern = re.search(r"^P='(.+)'$", (ROOT / "docs" / "security.md").read_text(), re.MULTILINE)
     assert pattern is not None
     scan, files = re.compile(pattern[1]), _project_files()
     assert len(files) > 100
