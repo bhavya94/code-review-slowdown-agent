@@ -24,8 +24,9 @@ history_days = 150
 # when watch <= |score| < threshold: worth a look, but it neither supports a cause nor rules one out.
 # spread is 1.4826 x the median absolute deviation of the baseline. floor is the larger of
 # relative_floor x |center| and the absolute floor for the unit. Medians and shares need min_n items.
-threshold = 3.5
-watch = 2.0
+# Chosen by the bench's layer 1 rule on the tuning repositories: see the README, How we measure it.
+threshold = 5.0
+watch = 3.5
 relative_floor = 0.10
 min_n = 10
 
