@@ -9,7 +9,7 @@ const RUBRIC = [["grounded", "every claim rests on a cited fact"], ["reasoned", 
   ["actionable", "each action follows from the finding"], ["clear", "the first two sentences say what changed"]];
 const BREAKS = { unsupported_claim: "A claim with no fact behind it", wrong_cause: "A wrong cause swapped in", certain_wording: "Hedges turned into certainty",
   generic_actions: "Generic advice as the actions", first_sentences_moved: "The first two sentences moved to the end" };
-const ARMS = ["The agent with tools, as today", "One model call with every fact", "One model call with the unusual facts only"];
+const ARMS = { loop: "The agent with tools", all_facts: "One call, every fact", finding_only: "One call, the finding alone" };
 const WRITERS = { "claude-opus-5-5": "Opus", "claude-sonnet-5-5": "Sonnet", "claude-haiku-5-5": "Haiku" };
 const name = (line) => line[0].toUpperCase() + line.slice(1);
 const pendingBox = (text) => el("div", { class: "pending" }, el("b", { text: "pending" }), text);
@@ -53,6 +53,20 @@ function bakeoff(B) {
     el("p", { class: "reading", text: B.reading }));
 }
 
+/** The three-way test's tile: the loop against two one-call arms, one small table for each model. */
+function threeWay(A) {
+  const head = [el("span", { class: "label", text: "The three-way test · the same held-out cases, three ways" }), el("h3", { text: "Does the agent loop earn its keep?" })];
+  if (!A || A.status === "pending") {
+    return el("div", { class: "tile e5" }, head, el("ol", { class: "rub" }, Object.values(ARMS).map((a) => el("li", { text: a }))),
+      pendingBox("The same cases, three ways, graded by the planted cause and by the judge."));
+  }
+  const models = [...new Set(A.arms.map((a) => a.model))];
+  return el("div", { class: "tile e5" }, head,
+    models.map((model) => el("div", { class: "dense" }, el("span", { class: "label", text: model }),
+      table(["Arm", "Right cause", "Holds back", "Cost"], A.arms.filter((a) => a.model === model).map((a) => [ARMS[a.arm] || a.arm, a.cause, a.restraint, a.cost])))),
+    el("p", { class: "reading", text: A.reading }));
+}
+
 /** Builds the tab into `host` from the evals reply `E`, or says why there is none. */
 export function evals(host, E, problem) {
   if (!E) return host.append(el("div", { class: "pending mt16" }, el("b", { text: "pending" }), problem));
@@ -66,9 +80,7 @@ export function evals(host, E, problem) {
     bakeoff(E.bakeoff),
     el("div", { class: "tile e7 bg-eval" }, el("span", { class: "label", text: "Layer 3 · the agent, on repositories it never saw" }), el("h3", { text: "Does it name the right cause?" }),
       table(["Model", "Right cause", "Holds back", "First try", "Cost", "Time"], E.agent.map((a) => [a.model, a.cause, a.restraint, a.first_try, a.cost, a.seconds]))),
-    el("div", { class: "tile e5" }, el("span", { class: "label", text: "The three-way test" }), el("h3", { text: "Does the agent loop earn its keep?" }),
-      el("ol", { class: "rub" }, ARMS.map((a) => el("li", { text: a }))),
-      E.ablation.status === "pending" ? pendingBox("The same cases, three ways, graded by the planted cause and by the judge.") : null),
+    threeWay(E.ablation),
     judge(E.judge),
     el("div", { class: "tile e12 bg-hot" }, el("span", { class: "label", text: `From ${E.runs.count} stored runs · ${E.runs.cost} in all` }), el("h3", { text: "What is weak, said plainly" }),
       el("ul", { class: "weak" }, E.weak.map((w) => el("li", { text: w }))))));
