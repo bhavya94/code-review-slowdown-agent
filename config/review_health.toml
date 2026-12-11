@@ -3,7 +3,10 @@
 [bots]
 # Accounts that are bots but that GitHub reports as users. A login ending in "[bot]",
 # and an account of type Bot, are bots already. A snapshot export applies this list too.
-extra_logins = ["zaniebot"]  # opens many small pull requests, and only ever comments in reviews
+extra_logins = [
+    "zaniebot",  # opens many small pull requests, and only ever comments in reviews
+    "scikit-learn-bot",  # opens pull requests at a few fixed hours each week, and never reviews
+]
 
 [paths]
 # Regular expressions, matched against each changed file path.
@@ -58,3 +61,24 @@ input = 4.0
 output = 20.0
 cache_write = 5.0  # a 5-minute cache write
 cache_read = 0.20  # a cache hit
+
+[agent.prices.claude-sonnet-5-5]
+# Dollars per million tokens, read on 2026-12-09 from the Model pricing table of
+# https://platform.claude.com/docs/en/about-claude/pricing (base input, 5m cache writes, 1h cache writes, cache hits
+# and refreshes, output):
+#   | Claude Sonnet 5.5 | $2 / MTok | $2.50 / MTok | $4 / MTok | $0.10 / MTok<sup>2</sup> | $10 / MTok |
+# and its footnote 2: "Cache hits and refreshes on Claude Opus 5.5 and Claude Sonnet 5.5 are priced at 0.05x the base
+# input price."
+input = 2.0
+output = 10.0
+cache_write = 2.5  # a 5-minute cache write
+cache_read = 0.10  # a cache hit
+
+[agent.prices.claude-haiku-5-5]
+# Dollars per million tokens, read on 2026-12-09 from the same table:
+#   | Claude Haiku 5.5 (for prompts up to 100,000 tokens) | $0.10 / MTok | $0.125 / MTok | $0.20 / MTok | $0.01 / MTok | $0.50 / MTok |
+# A run's prompts stay far below 100,000 tokens, so this row applies, not the one for longer prompts.
+input = 0.10
+output = 0.50
+cache_write = 0.125  # a 5-minute cache write
+cache_read = 0.01  # a cache hit
