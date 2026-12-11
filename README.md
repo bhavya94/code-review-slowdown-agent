@@ -114,8 +114,10 @@ curl -X POST "http://127.0.0.1:8000/v1/repos/astral-sh/uv/review-health/investig
 ```
 
 The POST replies 202 and starts a run. With a model key, the run is the agent of the next sections. The demo has no
-key, so code writes a template report at once, at no cost. The same POST again replies 200 with the stored run. A GET
-on the same path lists the period's runs, newest first:
+key, so code writes a template report at once, at no cost. The same POST again replies 200 with the stored run while
+it runs, or once it is done with a report that a model wrote. A run that failed, was interrupted or ended in the
+template starts again under the same ID, and the store's dollar cap still counts what it cost. A GET on the same path
+lists the period's runs, newest first:
 
 ```json
 [

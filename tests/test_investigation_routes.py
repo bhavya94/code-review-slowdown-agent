@@ -14,7 +14,7 @@ import httpx
 
 from review_health.agent.checker import PLACEHOLDER
 from review_health.agent.confidence import calibrated
-from review_health.agent.model import FakeModel, Turn
+from review_health.agent.model import FakeModel, ModelError, Turn
 from review_health.api.app import create_app
 from review_health.config import Settings
 from review_health.store.records import Investigation, TranscriptEntry
@@ -75,6 +75,43 @@ async def test_the_same_post_twice_returns_the_stored_run_without_a_second_model
         again = await client.post(START, params=WEEK)
     assert again.status_code == 200 and again.json()["id"] == first.json()["id"]
     assert again.json()["report"]["run"]["kind"] == "model" and len(model.requests) == 1
+
+
+async def test_a_post_while_the_run_goes_on_returns_the_running_run(nine_weeks_db: Path) -> None:
+    model = FakeModel([Turn(calls=[("submit_report", REPORT)], seconds=0.3)])
+    async with service(nine_weeks_db, model) as client:
+        first = await client.post(START, params=WEEK)
+        again = await client.post(START, params=WEEK)
+        await finished(client, first.json()["id"])
+    assert (again.status_code, again.json()["id"], again.json()["status"]) == (200, first.json()["id"], "running")
+    assert len(model.requests) == 1
+
+
+async def test_a_run_that_ended_in_the_template_is_replaced_and_its_cost_still_counts(nine_weeks_db: Path) -> None:
+    model = FakeModel([Turn(), Turn(), Turn(calls=[("submit_report", REPORT)])])  # two silent turns end the first run
+    async with service(nine_weeks_db, model) as client:
+        first = await finished(client, (await client.post(START, params=WEEK)).json()["id"])
+        again = await client.post(START, params=WEEK)
+        second = await finished(client, again.json()["id"])
+        spent = await client._transport.app.state.store.spent_dollars()  # type: ignore[attr-defined]
+    assert (first["status"], first["report"]["run"]["reason"], first["cost_usd"]) == ("done", "no_report", 0.028)
+    assert (again.status_code, second["id"], second["status"], second["report"]["run"]["kind"]) == (
+        202, first["id"], "done", "model")  # fmt: skip
+    assert (second["report"]["run"]["cost_usd"], second["cost_usd"], spent) == (0.014, 0.042, 0.042)
+
+
+async def test_an_interrupted_or_failed_run_starts_again_under_its_id(nine_weeks_db: Path) -> None:
+    async with service(nine_weeks_db, FakeModel([Turn(seconds=30)])) as client:
+        cut = (await client.post(START, params=WEEK)).json()["id"]  # the service stops while the model works
+    model = FakeModel([Turn(error=ModelError("overloaded", "Busy.")), Turn(calls=[("submit_report", REPORT)])])
+    async with service(nine_weeks_db, model) as client:
+        interrupted = (await client.get(f"/v1/investigations/{cut}")).json()["status"]
+        retried = await client.post(START, params=WEEK)
+        failed = await finished(client, retried.json()["id"])
+        again = await client.post(START, params=WEEK)
+        done = await finished(client, again.json()["id"])
+    assert (interrupted, retried.status_code, failed["id"], failed["status"]) == ("interrupted", 202, cut, "failed")
+    assert (again.status_code, done["id"], done["status"], done["report"]["run"]["kind"]) == (202, cut, "done", "model")
 
 
 async def test_no_login_reaches_the_model_or_any_reply(nine_weeks_db: Path) -> None:

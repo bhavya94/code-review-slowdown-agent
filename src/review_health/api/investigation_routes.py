@@ -19,7 +19,9 @@ router = APIRouter()
 
 @router.post("/v1/repos/{owner}/{repo}/review-health/investigations")
 async def start_investigation(owner: str, repo: str, start: From, end: To, request: Request) -> JSONResponse:
-    """202 for a new run, which goes on in the background. 200 with the stored investigation when one exists."""
+    """202 for a new run, which goes on in the background. 200 with the stored investigation while it runs, or once
+    it is done with a report that a model wrote. A stored run that failed, was interrupted or ended in the template
+    starts again under the same ID, and its cost still counts toward the store's dollar cap."""
     name, period = repo_name(owner, repo), period_of(start, end)
     try:
         run, started = await request.app.state.investigations.start(str(name), period)
