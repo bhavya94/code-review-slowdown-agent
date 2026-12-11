@@ -4,7 +4,16 @@ import ast
 from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parents[1] / "src" / "review_health"
-ORDER = [["config", "logs"], ["store"], ["github"], ["signals"], ["finding"], ["sync", "recount"], ["api"], ["cli"]]
+ORDER = [
+    ["config", "logs"],
+    ["store"],
+    ["github"],
+    ["signals"],
+    ["finding"],
+    ["sync", "recount", "agent"],
+    ["api"],
+    ["cli"],
+]
 LAYERS = {area: rank for rank, areas in enumerate(ORDER) for area in areas}
 
 
