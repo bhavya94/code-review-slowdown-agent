@@ -136,6 +136,10 @@ class Store:
         found = await self._select(Investigation, where, (repo, period, to_text(synced_through), model, prompt_version))
         return found[0] if found else None
 
+    async def list_investigations(self, repo: str, period: str) -> list[Investigation]:
+        """Every investigation of the period, of any sync, model or prompt version, newest first."""
+        return await self._select(Investigation, "repo = ? AND period = ? ORDER BY started_at DESC, id", (repo, period))
+
     async def read_steps(self, investigation_id: str) -> list[StepRecord]:
         return await self._select(StepRecord, "investigation_id = ? ORDER BY number", (investigation_id,))
 

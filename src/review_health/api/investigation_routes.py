@@ -1,4 +1,4 @@
-"""The two investigation routes: start an investigation, and read one. No reply holds a login."""
+"""The investigation routes: start an investigation, list a period's, and read one. No reply holds a login."""
 
 import json
 from datetime import datetime
@@ -27,6 +27,19 @@ async def start_investigation(owner: str, repo: str, start: From, end: To, reque
     if started:
         return JSONResponse({"id": run.id, "status": run.status, "link": f"/v1/investigations/{run.id}"}, 202)
     return JSONResponse(await _body(request, run))
+
+
+@router.get("/v1/repos/{owner}/{repo}/review-health/investigations")
+async def list_investigations(owner: str, repo: str, start: From, end: To, request: Request) -> list[dict[str, Any]]:
+    """The stored investigations of the period, newest first, without their reports. None stored gives []."""
+    name, period = repo_name(owner, repo), period_of(start, end)
+    runs: list[Investigation] = await request.app.state.store.list_investigations(str(name), str(period))
+    return [
+        {"id": run.id, "status": run.status, "model": run.model, "prompt_version": run.prompt_version,
+         "started_at": to_text(run.started_at), "finished_at": to_text(run.finished_at) if run.finished_at else None,
+         "cost_usd": run.cost_usd, "link": f"/v1/investigations/{run.id}"}
+        for run in runs
+    ]  # fmt: skip
 
 
 @router.get("/v1/investigations/{investigation_id}")
