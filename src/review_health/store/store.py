@@ -9,7 +9,16 @@ from typing import Self
 
 import aiosqlite
 
-from review_health.store.records import Issue, PullRequest, Review, Row, SyncState, to_text
+from review_health.store.records import (
+    Investigation,
+    Issue,
+    PullRequest,
+    Review,
+    Row,
+    StepRecord,
+    SyncState,
+    to_text,
+)
 
 SCHEMA = Path(__file__).with_name("schema.sql").read_text()
 OLDEST_SQLITE = (3, 37, 0)  # the first SQLite with STRICT tables
@@ -59,9 +68,16 @@ class Store:
             await self._db.commit()
 
     async def mark_interrupted(self) -> None:
-        """At startup: a sync state left `running` by a stopped process becomes `interrupted`."""
+        """At startup: a sync or an investigation left `running` by a stopped process becomes `interrupted`."""
         async with self._write_lock:
-            await self._db.execute("UPDATE sync_state SET status = 'interrupted' WHERE status = 'running'")
+            for table in ("sync_state", "investigations"):
+                await self._db.execute(f"UPDATE {table} SET status = 'interrupted' WHERE status = 'running'")
+            await self._db.commit()
+
+    async def delete_steps(self, investigation_id: str) -> None:
+        """Before a run starts again: its old steps go."""
+        async with self._write_lock:
+            await self._db.execute("DELETE FROM steps WHERE investigation_id = ?", (investigation_id,))
             await self._db.commit()
 
     async def _write(self, records: Sequence[Row], batch_size: int) -> None:
@@ -103,6 +119,27 @@ class Store:
         """The repository's sync state, or None before its first sync. Write it with `upsert`."""
         states = await self._select(SyncState, "repo = ?", (repo,))
         return states[0] if states else None
+
+    async def read_investigation(self, investigation_id: str) -> Investigation | None:
+        found = await self._select(Investigation, "id = ?", (investigation_id,))
+        return found[0] if found else None
+
+    async def find_investigation(
+        self, repo: str, period: str, synced_through: datetime, model: str, prompt_version: str
+    ) -> Investigation | None:
+        """The investigation with this identity, if one exists. See the table's UNIQUE line."""
+        where = "repo = ? AND period = ? AND synced_through = ? AND model = ? AND prompt_version = ?"
+        found = await self._select(Investigation, where, (repo, period, to_text(synced_through), model, prompt_version))
+        return found[0] if found else None
+
+    async def read_steps(self, investigation_id: str) -> list[StepRecord]:
+        return await self._select(StepRecord, "investigation_id = ? ORDER BY number", (investigation_id,))
+
+    async def spent_dollars(self) -> float:
+        """What every investigation in the store has cost, for the whole-store dollar cap."""
+        async with self._db.execute("SELECT COALESCE(SUM(cost_usd), 0) FROM investigations") as cursor:
+            row = await cursor.fetchone()
+        return float(row[0]) if row else 0.0
 
     async def _select[R: Row](self, kind: type[R], where: str, params: tuple[str | int, ...]) -> list[R]:
         async with self._db.execute(f"SELECT * FROM {kind.table} WHERE {where}", params) as cursor:

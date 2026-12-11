@@ -61,3 +61,37 @@ CREATE INDEX IF NOT EXISTS reviews_submitted ON reviews (repo, submitted_at);
 CREATE INDEX IF NOT EXISTS reviews_pull_request ON reviews (repo, pr_number);
 CREATE INDEX IF NOT EXISTS issues_created ON issues (repo, created_at);
 CREATE INDEX IF NOT EXISTS issues_closed ON issues (repo, closed_at);
+
+-- An investigation is unique on what decides its answer: the data (synced_through), the model and the prompt.
+-- model is 'none' when no model key is set. report is the saved report as JSON.
+CREATE TABLE IF NOT EXISTS investigations (
+    id             TEXT NOT NULL PRIMARY KEY,
+    repo           TEXT NOT NULL,
+    period         TEXT NOT NULL,
+    synced_through TEXT NOT NULL,
+    model          TEXT NOT NULL,
+    prompt_version TEXT NOT NULL,
+    status         TEXT NOT NULL,
+    started_at     TEXT NOT NULL,
+    finished_at    TEXT,
+    cost_usd       REAL NOT NULL,
+    report         TEXT,
+    UNIQUE (repo, period, synced_through, model, prompt_version)
+) STRICT;
+
+-- One row per model turn or tool call. input and fact_ids are JSON.
+CREATE TABLE IF NOT EXISTS steps (
+    investigation_id   TEXT    NOT NULL REFERENCES investigations (id) ON DELETE CASCADE,
+    number             INTEGER NOT NULL,
+    kind               TEXT    NOT NULL,
+    seconds            REAL    NOT NULL,
+    tool               TEXT,
+    input              TEXT,
+    fact_ids           TEXT    NOT NULL,
+    input_tokens       INTEGER NOT NULL,
+    output_tokens      INTEGER NOT NULL,
+    cache_read_tokens  INTEGER NOT NULL,
+    cache_write_tokens INTEGER NOT NULL,
+    error              TEXT,
+    PRIMARY KEY (investigation_id, number)
+) STRICT;

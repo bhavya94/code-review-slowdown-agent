@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from review_health.store.records import Issue, PullRequest, Review, Row, SyncState
+from review_health.store.records import Investigation, Issue, PullRequest, Review, Row, StepRecord, SyncState
 from review_health.store.store import Store
 
 REPO = "astral-sh/uv"
@@ -137,10 +137,32 @@ async def test_file_is_wal_and_holds_only_record_columns(tmp_path: Path) -> None
     db = sqlite3.connect(path)
     assert db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     tables = {name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    records: list[Row] = [MERGED, REVIEW, ISSUE, SyncState(REPO, "done")]
+    records: list[Row] = [MERGED, REVIEW, ISSUE, SyncState(REPO, "done"), RUN, STEP]
     assert tables == {record.table for record in records}
     for record in records:
         columns = [row[1] for row in db.execute(f"PRAGMA table_info({record.table})")]
         assert columns == list(record.to_row())
         assert not {"title", "body", "description", "comment", "path", "paths"} & set(columns)
     db.close()
+
+
+RUN = Investigation("6f1c2b0e9d4a4f7c", REPO, "2026-11-10..2026-11-24", nov(25, 0), "claude-opus-5-5", "1", "running",
+                    nov(25, 9))  # fmt: skip
+STEP = StepRecord(RUN.id, 1, "tool", 0.12, "breakdown", '{"signal":"reviews_done","split":"reviewer"}',
+                  '["reviews_done/reviewer:reviewer_a/2026-11-10..2026-11-24"]', 0, 0, 0, 0, None)  # fmt: skip
+
+
+async def test_an_investigation_is_found_by_its_identity_and_keeps_its_steps(store: Store) -> None:
+    await store.upsert([RUN], [STEP])
+    found = await store.find_investigation(REPO, RUN.period, RUN.synced_through, RUN.model, RUN.prompt_version)
+    assert found == RUN == await store.read_investigation(RUN.id)
+    assert await store.find_investigation(REPO, RUN.period, nov(26, 0), RUN.model, RUN.prompt_version) is None
+    assert await store.read_steps(RUN.id) == [STEP]
+    await store.upsert([replace(RUN, id="a83e", model="none", status="done", cost_usd=0.0),
+                        replace(RUN, id="b19f", prompt_version="2", status="done", cost_usd=0.4123)])  # fmt: skip
+    assert await store.spent_dollars() == 0.4123
+    await store.mark_interrupted()  # as at startup: the run left running is cut off
+    interrupted = await store.read_investigation(RUN.id)
+    assert interrupted is not None and interrupted.status == "interrupted"
+    await store.delete_steps(RUN.id)
+    assert await store.read_steps(RUN.id) == []

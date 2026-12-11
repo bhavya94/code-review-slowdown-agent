@@ -112,3 +112,44 @@ class SyncState(Row):
     has_issues: bool | None = None
     error_code: str | None = None
     retry_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class Investigation(Row):
+    """One investigation of one period. `report` is the saved report as JSON, set when the run ends."""
+
+    table: ClassVar[str] = "investigations"
+    key: ClassVar[tuple[str, ...]] = ("id",)
+
+    id: str
+    repo: str
+    period: str
+    synced_through: datetime
+    model: str
+    prompt_version: str
+    status: str  # running, done, failed or interrupted
+    started_at: datetime
+    finished_at: datetime | None = None
+    cost_usd: float = 0.0
+    report: str | None = None
+
+
+@dataclass(frozen=True)
+class StepRecord(Row):
+    """One step of an investigation: a model turn with its tokens, or a tool call. `input` and `fact_ids` are JSON."""
+
+    table: ClassVar[str] = "steps"
+    key: ClassVar[tuple[str, ...]] = ("investigation_id", "number")
+
+    investigation_id: str
+    number: int
+    kind: str
+    seconds: float
+    tool: str | None
+    input: str | None
+    fact_ids: str
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int
+    cache_write_tokens: int
+    error: str | None
