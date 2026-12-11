@@ -6,8 +6,9 @@ from datetime import datetime, timedelta
 from review_health.config import DetectorRules
 from review_health.finding.detector import judge
 from review_health.finding.facts import Fact, fact
-from review_health.signals.definitions import SIGNALS, Records, caveats
+from review_health.signals.definitions import SIGNALS, Records, caveats, first_review, hours, opened_in
 from review_health.signals.periods import Period
+from review_health.store.records import to_text
 from review_health.store.store import Store
 
 ONE_SECOND = timedelta(seconds=1)  # times are kept to the second; reads end before their end time
@@ -45,6 +46,28 @@ class Finding:
     """The unusual signal with the largest |score|, or None."""
 
 
+@dataclass(frozen=True)
+class PullRequestRow:
+    """One eligible pull request that opened for review in a period. It holds no login."""
+
+    number: int
+    state: str
+    created_at: datetime
+    opened_for_review_at: datetime | None
+    merged_at: datetime | None
+    closed_at: datetime | None
+    size: int
+    changed_files: int
+    first_review_wait_hours: float | None
+    review_to_merge_hours: float | None
+    docs_only: bool
+    touches_tests: bool
+
+
+def _hours(start: datetime | None, end: datetime | None) -> float | None:
+    return round(hours(start, end), 2) if start and end else None
+
+
 class FindingService:
     def __init__(self, store: Store, rules: DetectorRules) -> None:
         self._store = store
@@ -62,8 +85,19 @@ class FindingService:
                                          verdict.status, verdict.direction))  # fmt: skip
         unusual = [entry for entry in entries if entry.status == "unusual"]
         headline = max(unusual, key=lambda entry: abs(entry.score or 0)).signal if unusual else None
-        return Finding(repo, str(period), [str(earlier) for earlier in baseline], synced_through.isoformat(), entries,
+        return Finding(repo, str(period), [str(earlier) for earlier in baseline], to_text(synced_through), entries,
                        caveats(period, records), headline)  # fmt: skip
+
+    async def pull_requests(self, repo: str, period: Period) -> list[PullRequestRow]:
+        records, _ = await self.records(repo, period, period)
+        rows = []
+        for pr in sorted(opened_in(period, records), key=lambda pr: pr.number):
+            first = first_review(pr, records)
+            rows.append(PullRequestRow(pr.number, pr.state, pr.created_at, pr.opened_for_review_at, pr.merged_at,
+                                       pr.closed_at, pr.additions + pr.deletions, pr.changed_files,
+                                       _hours(pr.opened_for_review_at, first), _hours(first, pr.merged_at),
+                                       pr.docs_only, pr.touches_tests))  # fmt: skip
+        return rows
 
     async def records(self, repo: str, first: Period, last: Period) -> tuple[Records, datetime]:
         """The records from the start of `first` to the end of `last`, cut at `synced_through`."""
