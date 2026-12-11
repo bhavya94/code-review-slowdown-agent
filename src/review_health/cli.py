@@ -12,12 +12,15 @@ from pathlib import Path
 import uvicorn
 
 from review_health import logs
+from review_health.agent.anthropic_model import AnthropicModel
+from review_health.agent.prompt import PROMPT_VERSION
 from review_health.api.app import create_app
 from review_health.bench import cases, support
 from review_health.bench.config import SETS, BenchConfig, HeldOutClosed
-from review_health.bench.detection import MOST_FLAGS, DetectorScores, choose, sweep, untouched
+from review_health.bench.detection import MOST_FLAGS, DetectorScores, choose, flagged, sweep, untouched
 from review_health.bench.detection import scores as detector_scores
 from review_health.bench.history import History
+from review_health.bench.runner import ALL_CASES, Runner, agreement, draw, latest, read_runs
 from review_health.bench.snapshot import Snapshot
 from review_health.config import Settings
 from review_health.finding.service import FindingService, NotCovered
@@ -62,6 +65,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     benches.add_parser("tune", help="try each detector threshold on the tuning repositories; held-out ones never")
     score = benches.add_parser("score", help="score layers 1 and 2 on a set's committed case list")
     score.add_argument("--set", dest="name", choices=SETS, default="tune", help="the repositories to score")
+    paid = benches.add_parser("run", help="the one paid command: the real model on a set's drawn cases")
+    paid.add_argument("--budget", type=float, required=True, help="the most this command may spend, in dollars")
+    paid.add_argument("--model", help="a model with a price row in the TOML file, instead of the TOML file's model")
+    paid.add_argument("--set", dest="name", choices=SETS, default="tune", help="the repositories to draw from")
+    paid.add_argument("--repeat", type=int, default=1, help="2 or 3: run the agreement cases again")
     args = parser.parse_args(argv)
 
     settings = Settings.load()
@@ -81,6 +89,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit(asyncio.run(_fitness(settings)))
     elif args.command == "bench" and args.action == "tune":
         raise SystemExit(asyncio.run(_tune(settings)))
+    elif args.command == "bench" and args.action == "run":
+        raise SystemExit(asyncio.run(_run(settings, args.name, args.budget, args.model, args.repeat)))
     elif args.command == "bench" and args.action == "score":
         raise SystemExit(asyncio.run(_score(settings, args.name)))
     elif args.command == "bench":
@@ -289,4 +299,52 @@ async def _score(settings: Settings, name: str) -> int:
         others = ", ".join(f"{cause} {count}" for cause, count in row.others.most_common())
         cells = (row.supportable, row.ambiguous, row.restraint)
         print(f"{row.plant:<16}{row.cases:>6}{row.judged:>7}  " + "".join(f"{str(c):<26}" for c in cells) + others)
+    return 0
+
+
+async def _run(settings: Settings, name: str, budget: float, model_id: str | None, repeat: int) -> int:
+    """The paid runs of one set: print the plan and its cost, then run until done or until the budget could pass."""
+    config, rules = BenchConfig.load(), replace(settings.agent, model=model_id or settings.agent.model)
+    try:
+        repos = config.repos(name)
+    except HeldOutClosed as closed:
+        print(closed)
+        return 2
+    if rules.model not in rules.prices or settings.anthropic_api_key is None:
+        print(f"Set ANTHROPIC_API_KEY, and give {rules.model} a price row in the TOML file.")
+        return 2
+    listed, path = cases.read(config.cases_file(name)), config.root / "runs.jsonl"
+    history = await History.open([config.snapshot(repo) for repo in repos], settings.detector)
+    model = AnthropicModel(settings.anthropic_api_key, rules)
+    try:
+        hits = {case.id for case in listed if case.plant not in ALL_CASES and flagged(await history.finding(case))}
+        chosen = draw(listed, hits, config.seed)
+        chosen = agreement(chosen, config.seed) if repeat > 1 else chosen
+        everything = read_runs(path)
+        stored = latest(everything, rules.model, PROMPT_VERSION, repeat)
+        todo = [case for case in chosen if case.id not in stored
+                or (stored[case.id]["run"]["reason"] or "").startswith("model_error")]  # fmt: skip
+        costs = [run["run"]["cost_usd"] for run in everything if (run["model"], run["prompt_version"]) == (
+            rules.model, PROMPT_VERSION)]  # fmt: skip
+        mean = sum(costs) / len(costs) if costs else None
+        print(f"Plan: the {name} set, {rules.model}, prompt version {PROMPT_VERSION}, repeat {repeat}. {len(chosen)} "
+              f"cases drawn: {dict(Counter(case.plant for case in chosen))}. {len(todo)} to run.")  # fmt: skip
+        estimate = "not measured yet"
+        if mean is not None:
+            estimate = f"about ${len(todo) * mean:.2f}, at the measured ${mean:.3f} a run over {len(costs)} runs"
+        print(f"Cost: {estimate}. Budget ${budget:.2f}: a run starts only while what is spent, plus "
+              f"${2 * rules.max_dollars_per_run:.2f}, stays within it.")  # fmt: skip
+        runner = Runner(history, model, rules, path, budget)
+        for outcome in await runner.run(chosen, repeat):
+            if outcome.saved:
+                record, named = outcome.saved["run"], outcome.saved["report"]["likely_cause"]
+                print(f"  {outcome.case.id}: named {named}, planted {outcome.case.cause}; {record['kind']} "
+                      f"{record['reason'] or ''} ${record['cost_usd']:.3f}, {record['wall_seconds']:.0f} s, "
+                      f"{record['model_turns']} turns, {record['submissions']} submissions")  # fmt: skip
+    finally:
+        await model.aclose()
+        await history.close()
+    total = sum(run["run"]["cost_usd"] for run in read_runs(path))
+    stop = f" Stopped before {runner.stopped_at.id}: it could pass the budget." if runner.stopped_at else ""
+    print(f"Spent ${runner.spent:.3f} now; ${total:.3f} on every stored run.{stop}")
     return 0
