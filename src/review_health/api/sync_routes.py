@@ -29,8 +29,14 @@ def state_body(state: SyncState) -> dict[str, Any]:
 
 @router.post("/v1/repos/{owner}/{repo}/sync", status_code=202)
 async def start_sync(owner: str, repo: str, request: Request) -> JSONResponse:
-    """Start a sync, or join the one that runs. The reply comes at once; the job runs in the background."""
+    """Start a sync, or join the one that runs. The reply comes at once; the job runs in the background.
+
+    With no GitHub token, a bundled repository loads from its snapshot instead, and the reply's state is `done`.
+    """
     name = repo_name(owner, repo)
+    bundled = request.app.state.bundled
+    if request.app.state.settings.github_token is None and bundled.holds(str(name)):
+        return JSONResponse(state_body(await bundled.load(str(name))), status_code=202)
     try:
         state = await request.app.state.registry.start(name)
     except SyncRefused as refused:

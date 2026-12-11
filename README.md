@@ -613,6 +613,10 @@ The page is at `/`, and a link such as `/?repo=astral-sh/uv&from=2026-11-10&to=2
 start a sync too: `POST /v1/repos/{owner}/{repo}/sync`. The store is `data/review_health.db`, a copy of GitHub data.
 To reset it, delete the file, and the next sync rebuilds it.
 
+With no token, the six bundled repositories still work: a sync of one loads its snapshot from `bench/snapshots/` and
+ends `done`. A second sync leaves it as it is. Any other repository needs the token. `GET /v1/setup` says whether a
+token and a key are set, as `true` or `false` only, and lists the bundled repositories.
+
 The investigation POST replies 202 for a new run. It replies 200 with the stored investigation when the same one
 exists: the same repository, period, sync, model and prompt version. A failed or interrupted run starts again. With
 no key, the run saves the template report under the model `none`, and costs nothing.
