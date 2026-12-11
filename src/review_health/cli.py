@@ -19,7 +19,18 @@ from review_health.agent.confidence import TABLE, ConfidenceTable
 from review_health.agent.investigation_file import InvestigationFile
 from review_health.agent.prompt import PROMPT_VERSION
 from review_health.api.app import create_app
-from review_health.bench import bakeoff, broken, cases, confidence, evals, gate, judge_runner, judge_scores, three_way
+from review_health.bench import (
+    bakeoff,
+    broken,
+    cases,
+    confidence,
+    evals,
+    gate,
+    judge_runner,
+    judge_scores,
+    three_way,
+    three_way_scores,
+)
 from review_health.bench.config import SETS, BenchConfig, HeldOutClosed
 from review_health.bench.detection import MOST_FLAGS, DetectorScores, choose, flagged, sweep
 from review_health.bench.history import History
@@ -91,6 +102,7 @@ HANDLERS: dict[tuple[str, str | None], Handler] = {
     ("bench", "three-way-run"): lambda settings, args: asyncio.run(
         _three_way_run(settings, args.budget, args.model, args.arm, args.limit)
     ),
+    ("bench", "three-way"): lambda settings, args: _three_way(),
 }
 
 
@@ -163,6 +175,7 @@ def _bench_parser(commands: Commands) -> None:
     arms.add_argument("--model", help="a model with a price row in the TOML file, instead of the TOML file's model")
     arms.add_argument("--arm", choices=three_way.NEW_ARMS, help="run one arm only, instead of both")
     arms.add_argument("--limit", type=int, help="run at most this many cases now, such as 3 to measure the cost")
+    benches.add_parser("three-way", help="the loop against the one-call arms, from the stored runs and grades")
 
 
 def _repo(full_name: str) -> RepoName | None:
@@ -422,7 +435,7 @@ async def _evals(settings: Settings) -> int:
         return 2
     model, first, second = _judged()
     judge = judge_scores.summary(model, first, second, _human(first)) if first else None
-    summary = evals.summary(found, read_runs(BenchConfig.load().root / "runs.jsonl"), judge)
+    summary = evals.summary(found, read_runs(BenchConfig.load().root / "runs.jsonl"), judge, _ablation())
     evals.write(summary)
     print(f"Wrote {evals.EVALS.name}: the {evals.SET} set, prompt version {summary['prompt_version']}.")
     print(json.dumps(evals.shown(summary), indent=2))
@@ -817,4 +830,61 @@ async def _three_way_run(settings: Settings, budget: float, model_id: str | None
     print(f"Spent ${runner.spent:.4f} on {len(saved)} runs and ${grader.spent:.4f} on {len(grades)} grades now; "
           f"${runs_total:.4f} on every stored three-way run, ${grades_total:.4f} on every three-way "
           "grade.")  # fmt: skip
+    return 0
+
+
+def _ablation() -> dict[str, Any] | None:
+    """The three-way test's counts, from the stored runs and grades, or None while no one-call run is stored."""
+    config = BenchConfig.load()
+    listed = {case.id: case for case in cases.read(config.cases_file(three_way.SET))}
+    runs, judge = read_runs(config.root / "runs.jsonl"), JudgeSettings.load().model
+    return three_way_scores.summary(listed, runs, read_runs(three_way.RUNS), read_grades(),
+                                    read_grades(three_way.GRADES), judge)  # fmt: skip
+
+
+def _three_way() -> int:
+    """`bench three-way`: does the agent's tool loop add anything over one plain model call? No model runs."""
+    found = _ablation()
+    if found is None:
+        print("No one-call run is stored: run `review-health bench three-way-run` first.")
+        return 2
+    print("The three-way test: the agent's tool loop (loop), against one call with every fact the read tools could "
+          "return (all_facts),\nand one call with the finding alone (finding_only). Same cases, model, report schema, "
+          "checker and judge. No model runs.\nEach share is a count with its 90% Wilson interval; each median is per "
+          "run.")  # fmt: skip
+    wide, label = 24, 34
+    heads = ["cause match", "restraint", "first report passed", "ended as a template"]
+    print(f"\n{'model, arm':<{label}}" + "".join(f"{head:<{wide}}" for head in heads)
+          + f"{'cost':>9}{'seconds':>9}{'input tokens':>14}")  # fmt: skip
+    for model, entry in found["models"].items():
+        for arm, row in entry["rows"].items():
+            shares = [row[name] for name in ("cause", "restraint", "first_try", "templates")]
+            cells = "".join(f"{three_way_scores.wilson_text(share):<{wide}}" for share in shares)
+            print(f"{f'{model}, {arm}':<{label}}{cells}{'$' + format(row['median_cost_usd'], '.3f'):>9}"
+                  f"{row['median_seconds']:>9.1f}{row['median_input_tokens']:>14,.0f}")  # fmt: skip
+    print(f"\nThe judge ({found['judge_model']}): the graded reports that pass each rubric line. A template is not "
+          "graded.")  # fmt: skip
+    print(f"{'model, arm':<{label}}" + "".join(f"{line:<{wide}}" for line in LINES))
+    for model, entry in found["models"].items():
+        for arm, row in entry["rows"].items():
+            print(f"{f'{model}, {arm}':<{label}}" + "".join(f"{three_way_scores.wilson_text(row[line]):<{wide}}"
+                                                              for line in LINES))  # fmt: skip
+    print("\nThe paired view: the arms share their cases, so each one-call arm is compared with the loop case by case. "
+          "Per measure:\nthe cases both got right, only the loop, only the one-call arm, neither; and the exact "
+          f"McNemar p on the cases only one got right.\nA p below {three_way_scores.CHANCE} counts as larger than "
+          "chance.")  # fmt: skip
+    for model, entry in found["models"].items():
+        print(f"\n{model}, {entry['cases']} cases")
+        print(f"  {'arm':<14}{'measure':<12}{'both':>6}{'only loop':>11}{'only arm':>10}{'neither':>9}{'p':>8}")
+        for arm, measures in entry["paired"].items():
+            for measure, view in measures.items():
+                print(f"  {arm:<14}{measure:<12}{view['both']:>6}{view['only_loop']:>11}{view['only_arm']:>10}"
+                      f"{view['neither']:>9}{view['p']:>8.3f}")  # fmt: skip
+    beats = three_way_scores.larger_than_chance(found["models"])
+    print("\nLarger than chance at this size: " + ("; ".join(beats) if beats else "none.") + " With about 37 cases, "
+          "only a large difference can show: a gap of a few cases is not shown to be real.")  # fmt: skip
+    print("\nWhat these figures cannot say:")
+    for limit in found["limits"]:
+        print(f"- {limit}")
+    print(f"\nThe reading: {found['reading']}")
     return 0

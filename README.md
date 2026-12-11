@@ -511,6 +511,55 @@ than the robust score. At 2×, they flag 12 and 13 of 38, against 6. But each su
 intervals, so this bake-off alone is too weak to change the product. The held-out set was already used once, for the
 first results, so this is its second use.
 
+### The three-way test: does the tool loop earn its cost?
+
+**The question.** The agent reads the finding, asks read-only tools for more facts, and then submits its report. 45 of
+67 stored first runs of the largest model take two model turns: one to ask for facts, one to answer. So does the loop
+add anything over one plain model call?
+
+Three arms run on the same held-out cases. They share the model, the report schema, the checker and the judge. The
+system prompt is the product's, except for its lines about tools.
+
+- `loop`: the agent as it is. Its runs are the stored runs of layer 3.
+- `all_facts`: one call. The first message holds the finding, and every fact that the read tools could return for the
+  period: about 22,000 to 24,000 tokens. The only tool is `submit_report`.
+- `finding_only`: one call. The first message holds the finding alone, as the product's does. The only tool is
+  `submit_report`.
+
+A one-call arm gets one repair turn when the checker fails, as the loop does. `uv run review-health bench three-way`
+prints the table from the stored runs and grades, with no model call. Each share has a 90% Wilson interval. Output of
+2026-12-11, on the 37 held-out cases of each model:
+
+| Model, arm | Cause match | Restraint | First report passed | Ended as a template | Median cost | Median seconds | Median input tokens |
+|---|---|---|---|---|---|---|---|
+| `claude-sonnet-5-5`, `loop` | 10 of 21 [0.31, 0.65] | 12 of 16 [0.55, 0.88] | 18 of 37 [0.36, 0.62] | 0 of 37 | $0.035 | 12.7 | 17,490 |
+| `claude-sonnet-5-5`, `all_facts` | 10 of 21 [0.31, 0.65] | 11 of 16 [0.48, 0.84] | 25 of 37 [0.54, 0.79] | 0 of 37 | $0.059 | 9.4 | 24,168 |
+| `claude-sonnet-5-5`, `finding_only` | 8 of 21 [0.23, 0.56] | 15 of 16 [0.76, 0.99] | 32 of 37 [0.75, 0.93] | 0 of 37 | $0.013 | 6.9 | 3,833 |
+| `claude-haiku-5-5`, `loop` | 10 of 21 [0.31, 0.65] | 11 of 16 [0.48, 0.84] | 9 of 37 [0.15, 0.37] | 6 of 37 | $0.005 | 22.3 | 38,296 |
+| `claude-haiku-5-5`, `all_facts` | 8 of 21 [0.23, 0.56] | 7 of 16 [0.26, 0.64] | 13 of 37 [0.24, 0.49] | 3 of 37 | $0.007 | 21.1 | 49,600 |
+| `claude-haiku-5-5`, `finding_only` | 8 of 21 [0.23, 0.56] | 15 of 16 [0.76, 0.99] | 16 of 37 [0.31, 0.57] | 5 of 37 | $0.003 | 16.5 | 10,306 |
+
+The judge's pass count on each rubric line. The judge grades no template, so a Haiku row counts fewer reports:
+
+| Model, arm | Grounded | Reasoned | Calibrated | Actionable | Clear |
+|---|---|---|---|---|---|
+| `claude-sonnet-5-5`, `loop` | 8 of 37 | 29 of 37 | 28 of 37 | 30 of 37 | 37 of 37 |
+| `claude-sonnet-5-5`, `all_facts` | 10 of 37 | 26 of 37 | 29 of 37 | 30 of 37 | 35 of 37 |
+| `claude-sonnet-5-5`, `finding_only` | 14 of 37 | 29 of 37 | 35 of 37 | 29 of 37 | 34 of 37 |
+| `claude-haiku-5-5`, `loop` | 4 of 31 | 17 of 31 | 20 of 31 | 23 of 31 | 27 of 31 |
+| `claude-haiku-5-5`, `all_facts` | 4 of 34 | 20 of 34 | 29 of 34 | 21 of 34 | 29 of 34 |
+| `claude-haiku-5-5`, `finding_only` | 4 of 32 | 24 of 32 | 28 of 32 | 27 of 32 | 27 of 32 |
+
+**The paired view.** The arms share their cases, so the test compares each one-call arm with the loop case by case. An
+exact McNemar test reads the cases that only one arm got right. No difference from the loop is larger than chance, at p
+below 0.05. With `claude-sonnet-5-5`, `all_facts` got the same 10 planted causes right as the loop. The closest call is
+`calibrated`, where `finding_only` passes 9 reports that the loop fails, and fails 2 (p 0.065).
+
+**What it means.** With `claude-sonnet-5-5`, one call with every fact named the same causes as the loop, and cost more:
+the loop reads only the facts it asks for. One call with the finding alone cost about a third as much, and held back
+more often. But it never sees a breakdown, so it named a slower group in 0 of 6 cases, against 2 of 6 for the loop.
+With 37 cases, only a large difference can show, so this evidence is too weak to change the product.
+
 ### What is not measured
 
 - `more_prs_arrived`, `mix_shifted` and `team_did_less_overall` have no plant.
@@ -525,6 +574,7 @@ make gate     # each score against bench/baseline.json; exits 1 when one is wors
 uv run review-health bench score --set held-out   # one set in full, with the cause table and the confidence check
 uv run review-health bench evals                  # write config/evals.json, the held-out figures of GET /v1/evals
 uv run review-health bench bakeoff                # the detector bake-off; writes bench/bakeoff.json, about 20 s
+uv run review-health bench three-way              # the three-way test, from the stored runs and grades
 ```
 
 `GET /v1/evals` replies the figures that the page's Evals tab shows, each as text such as `18 of 38`. They come from
@@ -542,9 +592,12 @@ To build the bench again, run these in order:
 6. `bench gate --update`
 7. `bench evals`
 
-The only paid command is
+The paid command of layer 3 is
 `uv run --env-file .env review-health bench run --budget <dollars> [--model <id>] [--set tune|held-out]`. It prints
-its plan and its cost first, and skips each stored run. It starts a run only while the run cannot pass the budget.
+its plan and its cost first, and skips each stored run. It starts a run only while the run cannot pass the budget. The
+three-way test's paid runs work the same way:
+`uv run --env-file .env review-health bench three-way-run --budget <dollars> [--model <id>] [--arm <arm>] [--limit <n>]`.
+It then grades each new report with the judge, from the same budget.
 
 ## Do the numbers add up?
 
