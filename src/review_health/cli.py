@@ -18,7 +18,7 @@ from review_health.agent.confidence import TABLE, ConfidenceTable
 from review_health.agent.investigation_file import InvestigationFile
 from review_health.agent.prompt import PROMPT_VERSION
 from review_health.api.app import create_app
-from review_health.bench import cases, confidence, gate
+from review_health.bench import cases, confidence, evals, gate
 from review_health.bench.config import SETS, BenchConfig, HeldOutClosed
 from review_health.bench.detection import MOST_FLAGS, DetectorScores, choose, flagged, sweep
 from review_health.bench.history import History
@@ -77,6 +77,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     score.add_argument("--set", dest="name", choices=SETS, default="tune", help="the repositories to score")
     benches.add_parser("confidence", help="fit the confidence table on the tuning runs, and write it")
     benches.add_parser("table", help="every score of every open set, as one table, with no model")
+    benches.add_parser("evals", help="write config/evals.json: the held-out figures that the page's Evals tab shows")
     gated = benches.add_parser("gate", help="compare every score with bench/baseline.json; exit 1 if one fell")
     gated.add_argument("--update", action="store_true", help="write the current scores as the new baseline")
     paid = benches.add_parser("run", help="the one paid command: the real model on a set's drawn cases")
@@ -105,6 +106,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit(asyncio.run(_tune(settings)))
     elif args.command == "bench" and args.action == "table":
         raise SystemExit(asyncio.run(_table(settings)))
+    elif args.command == "bench" and args.action == "evals":
+        raise SystemExit(asyncio.run(_evals(settings)))
     elif args.command == "bench" and args.action == "gate":
         raise SystemExit(asyncio.run(_gate(settings, args.update)))
     elif args.command == "bench" and args.action == "confidence":
@@ -367,6 +370,20 @@ async def _table(settings: Settings) -> int:
     print(f"{'score':<52}" + "".join(f"{name:<34}" for name in columns))
     for row in dict.fromkeys(row for found in columns.values() for row in found):
         print(f"{row:<52}" + "".join(f"{str(found.get(row, '')):<34}" for found in columns.values()))
+    return 0
+
+
+async def _evals(settings: Settings) -> int:
+    """`bench evals`: measure the held-out set as `make bench` does, and write the figures that the page shows."""
+    try:
+        found = await _measured(settings, evals.SET)
+    except HeldOutClosed as closed:
+        print(closed)
+        return 2
+    summary = evals.summary(found, read_runs(BenchConfig.load().root / "runs.jsonl"))
+    evals.write(summary)
+    print(f"Wrote {evals.EVALS.name}: the {evals.SET} set, prompt version {summary['prompt_version']}.")
+    print(json.dumps(evals.shown(summary), indent=2))
     return 0
 
 

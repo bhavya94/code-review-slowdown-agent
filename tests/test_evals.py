@@ -1,0 +1,66 @@
+"""The bench figures that the page's Evals tab shows: a committed file in step with the bench, and its reply."""
+
+import json
+from dataclasses import replace
+from pathlib import Path
+
+import httpx
+
+from review_health.agent.prompt import PROMPT_VERSION
+from review_health.api.app import create_app
+from review_health.bench import cases, evals
+from review_health.bench.config import BenchConfig
+from review_health.bench.runner import latest, read_runs
+from review_health.bench.scores import scores
+from review_health.config import Settings
+
+
+def test_the_committed_figures_match_the_stored_runs_and_the_baseline_that_make_gate_checks() -> None:
+    config = BenchConfig.load()
+    summary = evals.read()
+    assert summary is not None and (summary["set"], summary["prompt_version"]) == ("held-out", PROMPT_VERSION)
+    runs = read_runs(config.root / "runs.jsonl")
+    assert summary["runs"] == {"count": len(runs), "cost_usd": round(sum(run["run"]["cost_usd"] for run in runs), 6)}
+    # Layer 3 reads the stored runs only, so the test scores them again, as the bench does.
+    by_id = {case.id: case for case in cases.read(config.cases_file("held-out"))}
+    mine = [run for run in runs if run["case"] in by_id and run["prompt_version"] == PROMPT_VERSION]
+    rows = []
+    for model in dict.fromkeys(run["model"] for run in mine):
+        found = scores(by_id, {k: latest(mine, model, PROMPT_VERSION, k) for k in (1, 2, 3)}, [])
+        rows.append({"model": model, "cause_match": [found.cause_match.hits, found.cause_match.n],
+                     "restraint": [found.restraint.hits, found.restraint.n],
+                     "first_try": [found.first_try.hits, found.first_try.n],
+                     "median_cost_usd": round(found.spent["cost_usd"][0], 6),
+                     "median_seconds": round(found.spent["wall_seconds"][0], 3)})  # fmt: skip
+    assert summary["agent"] == rows
+    # Layer 1 replays plants on the snapshots, too slow for every test run: its shares must equal the baseline's.
+    baseline = json.loads((config.root / "baseline.json").read_text())["scores"]
+    shares = {
+        "layer1/recall_at_3x": summary["detector"]["flagged"],
+        "layer1/flag_rate": summary["detector"]["false_flags"],
+    }
+    shares |= {f"layer3/{row['model']} {PROMPT_VERSION}/{name}": row[name] for row in rows
+               for name in ("cause_match", "restraint", "first_try")}  # fmt: skip
+    assert {name: hits / n for name, (hits, n) in shares.items()} == {
+        name: baseline[f"held-out/{name}"] for name in shares
+    }
+
+
+async def test_the_reply_writes_every_figure_as_text_and_marks_the_judge_and_the_ablation_pending(
+    tmp_path: Path,
+) -> None:
+    app = create_app(replace(Settings.load({}), database_path=tmp_path / "empty.db"))
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://service") as client:
+            reply = await client.get("/v1/evals")
+    body = reply.json()
+    assert reply.status_code == 200 and (body["judge"], body["ablation"]) == ({"status": "pending"},) * 2
+    assert (body["detector"]["flagged"], body["detector"]["false_flags"]) == ("18 of 38", "1 of 48")
+    assert body["agent"][0] == {"model": "claude-opus-5-5", "cause": "11 of 21", "restraint": "8 of 16",
+                                "first_try": "29 of 37", "cost": "$0.124", "seconds": "25.9 s"}  # fmt: skip
+    assert [row["model"] for row in body["agent"]] == ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
+    assert body["runs"] == {"count": "161", "cost": "$13.97"}
+
+
+def test_with_no_file_there_is_nothing_to_show(tmp_path: Path) -> None:
+    assert evals.read(tmp_path / "evals.json") is None
