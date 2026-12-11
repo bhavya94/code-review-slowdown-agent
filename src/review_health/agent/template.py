@@ -9,7 +9,6 @@ from review_health.signals.periods import Period
 
 WHY = {
     "no_model_key": "no model key is set",
-    "max_tool_calls": "the run hit its cap on tool calls",
     "max_turns": "the run hit its cap on model turns",
     "max_seconds": "the run hit its cap on wall time",
     "max_dollars_per_run": "the run hit its dollar cap",

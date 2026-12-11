@@ -41,6 +41,9 @@ class AgentRules:
 
     model: str
     prices: dict[str, Price]  # by model ID
+    max_tool_calls: int
+    max_turns: int
+    max_seconds: float
     max_dollars_per_run: float
     max_dollars_total: float
 
