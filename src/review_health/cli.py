@@ -15,6 +15,7 @@ import uvicorn
 from review_health import logs
 from review_health.agent.anthropic_model import AnthropicModel
 from review_health.agent.confidence import TABLE, ConfidenceTable
+from review_health.agent.investigation_file import InvestigationFile
 from review_health.agent.prompt import PROMPT_VERSION
 from review_health.api.app import create_app
 from review_health.bench import cases, confidence, gate
@@ -59,6 +60,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     export.add_argument("file", type=Path, help="the snapshot file to write, such as uv.jsonl.gz")
     load = snapshots.add_parser("load", help="put a snapshot into the store, with its sync state")
     load.add_argument("file", type=Path, help="a snapshot file")
+    investigation = commands.add_parser("investigation", help="write a finished investigation to a file, or load one")
+    investigations = investigation.add_subparsers(dest="action", required=True)
+    saved = investigations.add_parser("export", help="write one finished investigation and its steps to a JSON file")
+    saved.add_argument("id", help="the investigation's ID, from the API")
+    saved.add_argument("file", type=Path, help="the JSON file to write")
+    loaded = investigations.add_parser("load", help="put an investigation file into a store that holds its repository")
+    loaded.add_argument("file", type=Path, help="an investigation file")
     bench = commands.add_parser("bench", help="plant known problems in real history, and score what the service finds")
     benches = bench.add_subparsers(dest="action", required=True)
     benches.add_parser("fitness", help="count, for every bench repository, the periods with enough waits to judge")
@@ -110,6 +118,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     elif args.command == "snapshot":
         raise SystemExit(asyncio.run(_snapshot(settings, args.action, args.repo if args.action == "export" else None,
                                                args.file)))  # fmt: skip
+    elif args.command == "investigation":
+        raise SystemExit(asyncio.run(_investigation(settings, args.id if args.action == "export" else None, args.file)))
 
 
 def _repo(full_name: str) -> RepoName | None:
@@ -206,6 +216,29 @@ async def _snapshot(settings: Settings, action: str, full_name: str | None, file
     print(f"{state.repo}: {done} {len(snapshot.pull_requests)} pull requests, {len(snapshot.reviews)} reviews and "
           f"{len(snapshot.issues)} issues; {file.stat().st_size} bytes")  # fmt: skip
     print(f"covered from {state.covered_from} to {state.synced_through}; issues on GitHub: {state.has_issues}")
+    return 0
+
+
+async def _investigation(settings: Settings, investigation_id: str | None, file: Path) -> int:
+    """Export one finished investigation to a file, or load one. The exit code is 0 when it worked."""
+    store = await Store.open(settings.database_path)
+    try:
+        if investigation_id is not None:
+            saved = await InvestigationFile.from_store(store, investigation_id)
+            saved.write(file)
+            done = "wrote"
+        else:
+            saved = InvestigationFile.read(file)
+            await saved.to_store(store)
+            done = "loaded"
+    except (ValueError, OSError) as error:
+        print(error)
+        return 2
+    finally:
+        await store.close()
+    run = saved.investigation
+    print(f"{run.repo} {run.period}: {done} investigation {run.id} by {run.model}, prompt version "
+          f"{run.prompt_version}, {len(saved.steps)} steps, ${run.cost_usd:.3f}")  # fmt: skip
     return 0
 
 
