@@ -4,7 +4,7 @@ This service finds when code review slowed down on a public GitHub repository, a
 the repository's pull requests, reviews and issues into SQLite. Then it compares a period with the 8 periods before it.
 An agent names a likely cause, and code checks each number and verdict of its report before the service saves it.
 
-![The page on astral-sh/uv, 2026-11-10 to 2026-11-24. The median wait for a first review is 20.75 hours, against a usual 1.76 hours.](docs/page.png)
+![The result on astral-sh/uv, 2026-11-10 to 2026-11-24. The median wait for a first review is 20.75 hours, against a usual 1.76 hours. The likely cause: bots reviewed instead.](docs/page.png)
 
 `NOTES.md` gives a reviewer a short tour of the design, what should come next, and the trade-offs.
 
@@ -28,23 +28,26 @@ Open http://127.0.0.1:8000/?repo=astral-sh/uv&from=2026-11-10&to=2026-11-24
 ```
 
 The first file is a snapshot of `astral-sh/uv`: a year of pull requests, reviews and issues, with no login. The second
-is one stored investigation of the period 2026-11-10 to 2026-11-24. The link opens that period. The page has three
-parts:
+is one stored investigation of the period 2026-11-10 to 2026-11-24. The link opens that period.
 
-1. **The period.** The headline signal in words, and one signal as bars over the 8 baseline periods and this one.
-   Here the median wait for a first review is 20.75 hours, against a usual 1.76 hours. Below come the 13 signals as
-   tiles. Bots wrote 84% of the reviews, against a usual 5%. Each status is a word; colour only adds to it.
-2. **The pull requests** of the selected bar: lines changed against hours to a first review, both on log scales. A
-   pull request that still waits is a hollow dot on the top line. Each number links to the pull request on GitHub.
-3. **The investigation.** The stored report. A real model wrote it, and code checked it before the service saved it.
-   It names bots reviewing instead as the likely cause. Each number in its text is a button. It lights the number's
-   fact in the evidence table, and that row names the step and the tool that returned the fact.
+The page at `/` starts with a field for a repository. Its chips name the six bundled repositories and the periods to
+look at. **Analyze** opens the result, and the address keeps the repository, the period and the tab. A bundled
+repository that the store lacks loads from its snapshot first, in about a second. The result has three tabs:
+
+1. **Insights.** The stage plays in a fixed order. First come the status lines, then the headline and the 13 signals,
+   then the agent's steps. The cause and what to do come last, once code has checked the report. Here the median wait
+   for a first review is 20.75 hours, against a usual 1.76 hours. Bots wrote 84% of the reviews. The stored report
+   names bots reviewing instead as the likely cause. Each number in its text is a button that opens the fact behind it.
+2. **Agent trace.** Each turn of the stored run: the tools the model asked for, and what each sent back. It
+   shows the report with a blank for each number, and the checker's result.
+3. **Evals.** The bench figures from `GET /v1/evals`, and what is weak.
+
+`/how` shows how it works: a diagram of the system. A click on a part shows its gist and a longer text.
 
 `tests/test_demo.py` loads the same two files and checks these facts through the API.
 
-The demo server has no model key, so the button saves a template report beside the stored one. The first line of
-each report says who wrote it: a model, or code from a template. The page opens the newest report that a model wrote,
-and a template only when the period has no model report.
+The demo server has no model key. So the page replays the newest stored report that a model wrote, and it says so.
+For a period with no such report, the server saves a template report. The page says that code wrote it.
 
 How long it takes: in a fresh clone, from the start of `make demo` to the first 200 from `/healthz`. Measured on
 2026-12-09 on a MacBook Pro with an M1 chip and 8 GB of memory:
@@ -540,10 +543,12 @@ Four checks compare the service's numbers with a second count.
 2. **The snapshot against its store.** A loaded snapshot gives the same finding as the store that it came from:
    `tests/test_snapshot.py`, `test_a_loaded_snapshot_gives_the_same_finding`.
 3. **The page against the API.** Each fact in a reply carries `shown`, the strings that the renderer writes. This
-   holds for each signal and baseline fact, each pull request row, and each evidence item. The page writes those
-   strings, and formats only axis ticks and whole counts itself. `tests/test_finding_routes.py`,
-   `test_each_fact_of_the_finding_comes_with_the_renderers_strings`, and `tests/test_investigation_routes.py`,
-   `test_each_evidence_item_shows_the_text_that_the_renderer_wrote`, check it.
+   holds for each signal and baseline fact, each pull request row, and each evidence item. The finding's caveats and
+   store counts come as text too. So do a run's time, cost, turns and tokens, and each step's facts. The page writes those
+   strings. It formats only calendar days, and the counts of the lists that it shows. `tests/test_finding_routes.py`,
+   `test_each_fact_of_the_finding_comes_with_the_renderers_strings`, `tests/test_investigation_routes.py`,
+   `test_each_evidence_item_shows_the_text_that_the_renderer_wrote`, and `tests/test_demo.py`,
+   `test_the_page_gets_every_figure_of_the_finding_and_the_run_as_text`, check it.
 4. **The bench against its baseline.** `make gate` measures every bench score again, and compares each with
    `bench/baseline.json`:
 
@@ -562,12 +567,12 @@ Four checks compare the service's numbers with a second count.
 | Prompt injection through repository text | The queries ask for no title, description or comment. They read file paths, but the parser only sets two flags from them and drops them. So the store holds no text and no path. The model sees facts with IDs and pseudonyms only. Its tool inputs are typed, and a bad one comes back as an error. | `tests/test_github_client.py`: `test_queries_ask_for_no_text`; `tests/test_github_parse.py`: `test_the_store_holds_no_title_body_or_path`; `tests/test_tools.py`: `test_an_unknown_tool_and_bad_inputs_come_back_as_errors` |
 | A login in a reply, a report or a file | Reviewers appear as `reviewer_a`, `reviewer_b`. Snapshots and stored bench runs hold pseudonyms. | `tests/test_investigation_routes.py`: `test_no_login_reaches_the_model_or_any_reply`; `tests/test_snapshot.py`: `test_a_snapshot_holds_no_login`; `tests/test_runner.py`: `test_a_stored_run_holds_labels_and_never_a_login` |
 | A request to another host | The service checks a repository name before any call. The GitHub client posts to one fixed host and follows no redirect. The recount refuses a next link to another host. | `tests/test_sync_routes.py`: `test_a_bad_name_gets_422_and_no_call`; `tests/test_github_client.py`: `test_pages_follow_the_cursor_on_one_fixed_host`, `test_redirect_is_not_followed`; `tests/test_recount.py`: `test_a_next_link_to_another_host_is_refused` |
-| Model prose on the page | The page loads nothing from another origin. Its `Content-Security-Policy` header allows no inline script. The script builds each node and sets its text, and never parses API text as HTML. | `tests/test_page.py`: `test_the_page_comes_with_its_policy_and_the_docs_stay_as_they_were`, `test_the_page_loads_nothing_from_another_origin_and_runs_no_inline_code`, `test_no_script_parses_text_as_markup` |
+| Model prose on the page | The two pages load nothing from another origin, and the service serves their fonts. Their `Content-Security-Policy` header allows no inline script or style. The script builds each node and sets its text, and never parses API text as HTML. | `tests/test_page.py`: `test_the_page_comes_with_its_policy_and_the_docs_stay_as_they_were`, `test_the_page_loads_nothing_from_another_origin_and_runs_no_inline_code`, `test_no_script_parses_text_as_markup` |
 | An error reply that leaks a value | Every error has one shape. An unexpected error hides its text, and a bad input names its field without echoing it. | `tests/test_api.py`: `test_unexpected_error_hides_its_text`, `test_invalid_input_names_the_field_without_echoing_it` |
 | Spend | Caps per run and for the whole store, in the TOML file. The meter refuses a model call that would start at a cap. The bench runner stops before a run that could pass its budget. `make demo` unsets both keys for its server. | `tests/test_model_meter.py`: `test_the_meter_refuses_a_call_that_would_start_at_a_cap`; `tests/test_investigator.py`: `test_each_cap_ends_the_run_with_a_template_that_names_it`; `tests/test_runner.py`: `test_the_runner_stops_before_a_run_that_could_pass_the_budget` |
 
-The page is plain HTML, one CSS file and a few JavaScript modules in `src/review_health/api/page/`. It has no build
-step.
+The pages are plain HTML, CSS and a few JavaScript modules in `src/review_health/api/page/`. They have no build
+step. The three typefaces are in `static/fonts/`, each with its SIL Open Font License.
 
 The secret scan reads every change of every commit, with the token shapes of GitHub, Anthropic, AWS, Google and
 Slack, and private keys. It counts the lines that match:
@@ -610,11 +615,12 @@ agent a model key. Each comes from the environment, and from nowhere else.
 
 1. Make a fine-grained GitHub token with read access to public repositories, and nothing more.
 2. Put it in a `.env` file as `GITHUB_TOKEN`, which git ignores. For the agent, add `ANTHROPIC_API_KEY` beside it.
-3. Copy the repository into the store, start the service, and open the page:
+3. Copy the repository into the store, start the service, and open the page. `make serve` reads `.env` when it
+   exists. On the page, **Analyze** syncs a repository that the store lacks.
 
 ```sh
 uv run --env-file .env review-health sync astral-sh/uv            # copy about 150 days of history
-uv run --env-file .env review-health serve                         # the API and the page on http://127.0.0.1:8000
+make serve                                                         # the API and the page on http://127.0.0.1:8000
 curl "http://127.0.0.1:8000/v1/repos/astral-sh/uv/review-health?from=2026-11-10&to=2026-11-24"
 curl -X POST "http://127.0.0.1:8000/v1/repos/astral-sh/uv/review-health/investigations?from=2026-11-10&to=2026-11-24"
 curl http://127.0.0.1:8000/v1/investigations/{id}    # the id from the reply: status, steps, and then the report
@@ -627,7 +633,7 @@ To reset it, delete the file, and the next sync rebuilds it.
 With no token, the six bundled repositories still work: a sync of one loads its snapshot from `bench/snapshots/` and
 ends `done`. It also loads the repository's stored real run from `demo/`: one run of `claude-opus-5-5` on its first
 suggested period, with its transcript. A second sync leaves it as it is. Any other repository needs the token. `GET /v1/setup` says whether a
-token and a key are set, as `true` or `false` only, and lists the bundled repositories.
+token and a key are set, as `true` or `false` only. It lists the bundled repositories, and the ones that the store holds.
 
 `GET /v1/repos/{owner}/{repo}/suggestions` offers periods, so nobody types a date. It looks at every 14-day period
 that the store covers with its baseline, one day apart. Newest first, it suggests up to two whose wait for a first
