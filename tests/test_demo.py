@@ -1,0 +1,49 @@
+"""The demo: the committed snapshot of astral-sh/uv and its stored real report, loaded as `make demo` loads them."""
+
+from dataclasses import replace
+from pathlib import Path
+
+import httpx
+import pytest
+
+from review_health.api.app import create_app
+from review_health.cli import main
+from review_health.config import Settings
+
+ROOT = Path(__file__).resolve().parents[1]
+SNAPSHOT, STORED = ROOT / "bench" / "snapshots" / "astral-sh__uv.jsonl.gz", ROOT / "demo" / "investigation.json"
+PERIOD = {"from": "2026-11-10", "to": "2026-11-24"}
+
+
+@pytest.fixture
+def demo_db(tmp_path: Path) -> Path:
+    path = tmp_path / "demo.db"
+    for command in (["snapshot", "load", str(SNAPSHOT)], ["investigation", "load", str(STORED)]):
+        with pytest.raises(SystemExit) as exit_code:
+            main(["--database", str(path), *command])
+        assert exit_code.value.code == 0
+    return path
+
+
+async def test_the_demo_marks_the_period_and_returns_the_stored_report_with_its_evidence(demo_db: Path) -> None:
+    app = create_app(replace(Settings.load({}), database_path=demo_db))  # no token and no model key, as in the demo
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://service") as client:
+            finding = (await client.get("/v1/repos/astral-sh/uv/review-health", params=PERIOD)).json()
+            runs = (await client.get("/v1/repos/astral-sh/uv/review-health/investigations", params=PERIOD)).json()
+            stored = (await client.get(runs[0]["link"])).json()
+    signals = {entry["signal"]: entry for entry in finding["signals"]}
+    assert finding["headline"] == "median_first_review_wait_hours"
+    assert [(name, entry["direction"], entry["shown"]["fact"], entry["shown"]["center"])
+            for name, entry in signals.items() if entry["status"] == "unusual"] == [
+        ("median_first_review_wait_hours", "up", "20.75 hours", "1.76 hours"),
+        ("bot_review_share", "up", "84%", "5%")]  # fmt: skip
+    assert [(run["model"], run["prompt_version"], run["status"]) for run in runs] == [("claude-opus-5-5", "4", "done")]
+    report = stored["report"]
+    assert (report["run"]["kind"], report["run"]["submissions"]) == ("model", 1)  # a model wrote it; it passed at once
+    assert report["rendered"]["likely_cause"] == "bots_reviewed_instead"
+    evidence = {item["id"]: item for item in report["evidence"]}
+    cited = {fact for check in report["report"]["checks"] for fact in check["fact_ids"]}
+    assert cited and cited <= evidence.keys()
+    tools = {step["number"]: step["tool"] for step in stored["steps"]} | {0: "first_message"}
+    assert all(tools[item["step"]] == item["tool"] and item["shown"]["fact"] for item in evidence.values())
