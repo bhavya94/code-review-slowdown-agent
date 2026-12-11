@@ -148,8 +148,21 @@ good reports in known ways, and I count how many the judge fails on the line the
 | The first two sentences moved to the end | clear | 11 of 12 | 1 of 12 |
 
 The last column matters. The judge fails most good reports on "grounded" before any break, so its catch on that line
-proves little. A person then grades 30 blind reports with the same rubric, and `bench judge-scores` prints Cohen's
-kappa for each line. Those labels are pending.
+proves little. So I graded 30 reports blind with the same rubric, and `bench judge-scores` prints Cohen's kappa
+(the agreement beyond chance, where 1 is full agreement) between me and the judge:
+
+| Line | I pass | The judge passes | Kappa |
+|---|---|---|---|
+| grounded | 25 of 30 | 6 of 30 | 0.10 |
+| reasoned | 29 of 30 | 13 of 30 | 0.05 |
+| calibrated | 28 of 30 | 18 of 30 | 0.19 |
+| actionable | 27 of 30 | 22 of 30 | 0.26 |
+| clear | 27 of 30 | 25 of 30 | 0.43 |
+
+The judge is much stricter than I am. Of the 66 marks that it failed I failed only 12, while of the 84 marks that it
+passed I passed 82. Hence I trust a pass from this judge and I do not trust a fail yet, and I read its pass counts as
+a lower bound. I am one person and not always right (on the 10 reports that code broke, I failed the broken line on 7
+and the judge on all 10), so a second person and a look at each disagreement come before any change to the judge.
 
 ### A bake-off for the detector
 
@@ -182,6 +195,7 @@ against 2 for the loop).
 - The agent names the planted cause in about half of the cases, and the cheapest model does about as well as the
   dearest one.
 - The confidence figure did no better than one fixed number (a Brier score of 0.265 against 0.253).
+- The judge is much stricter than a person, so its fails need a second look before anyone acts on them.
 - The held-out set has been used more than once now, so a clean score needs new repositories.
 
 Every table, the plants, the split and what is not measured are in [docs/evals.md](docs/evals.md).
