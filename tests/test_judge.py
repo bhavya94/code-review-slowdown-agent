@@ -7,7 +7,17 @@ from fake_model import FakeModel, Turn
 
 from review_health.agent.model import ModelError, ModelReply, ToolCall, Usage
 from review_health.bench.config import BenchConfig
-from review_health.bench.judge import TOOL, Judge, JudgeSettings, judge_text, read, record, rubric, subject
+from review_health.bench.judge import (
+    JUDGE_PROMPT_VERSION,
+    TOOL,
+    Judge,
+    JudgeSettings,
+    judge_text,
+    read,
+    record,
+    rubric,
+    subject,
+)
 from review_health.bench.runner import read_runs
 from review_health.config import Price
 
@@ -159,7 +169,8 @@ async def test_a_stored_grade_names_the_run_the_judge_and_the_cost_from_the_toke
     saved = record(subject(run), "claude-sonnet-5-5", 1, graded, PRICE, 12.3456)
     assert saved == {
         "case": "uv/2026-11-10/none/-/s1", "model": "claude-opus-5-5", "prompt_version": "4", "repeat": 1,
-        "judge_model": "claude-sonnet-5-5", "judge_prompt_version": "1", "judge_repeat": 1, "status": "graded",
+        "judge_model": "claude-sonnet-5-5", "judge_prompt_version": JUDGE_PROMPT_VERSION, "judge_repeat": 1,
+        "status": "graded",
         "error": None, "retried": None, "lines": answer(), "calls": 1, "input_tokens": 3000, "output_tokens": 500,
         "cache_read_tokens": 1000, "cache_write_tokens": 200,
         "cost_usd": round((3000 * 2.0 + 500 * 10.0 + 1000 * 0.1 + 200 * 2.5) / 1e6, 6), "wall_seconds": 12.346,

@@ -209,16 +209,17 @@ prints the table from the stored runs and grades, with no model call. Each share
 | `claude-haiku-5-5`, `all_facts` | 8 of 21 [0.23, 0.56] | 7 of 16 [0.26, 0.64] | 13 of 37 [0.24, 0.49] | 3 of 37 | $0.007 | 21.1 | 49,600 |
 | `claude-haiku-5-5`, `finding_only` | 8 of 21 [0.23, 0.56] | 15 of 16 [0.76, 0.99] | 16 of 37 [0.31, 0.57] | 5 of 37 | $0.003 | 16.5 | 10,306 |
 
-The judge's pass count on each rubric line. The judge grades no template, so a Haiku row counts fewer reports:
+The judge's pass count on each rubric line, at judge prompt version 2. The judge grades no template, so a Haiku row
+counts fewer reports:
 
 | Model, arm | Grounded | Reasoned | Calibrated | Actionable | Clear |
 |---|---|---|---|---|---|
-| `claude-sonnet-5-5`, `loop` | 8 of 37 | 29 of 37 | 28 of 37 | 30 of 37 | 37 of 37 |
-| `claude-sonnet-5-5`, `all_facts` | 10 of 37 | 26 of 37 | 29 of 37 | 30 of 37 | 35 of 37 |
-| `claude-sonnet-5-5`, `finding_only` | 14 of 37 | 29 of 37 | 35 of 37 | 29 of 37 | 34 of 37 |
-| `claude-haiku-5-5`, `loop` | 4 of 31 | 17 of 31 | 20 of 31 | 23 of 31 | 27 of 31 |
-| `claude-haiku-5-5`, `all_facts` | 4 of 34 | 20 of 34 | 29 of 34 | 21 of 34 | 29 of 34 |
-| `claude-haiku-5-5`, `finding_only` | 4 of 32 | 24 of 32 | 28 of 32 | 27 of 32 | 27 of 32 |
+| `claude-sonnet-5-5`, `loop` | 13 of 37 | 34 of 37 | 34 of 37 | 30 of 37 | 37 of 37 |
+| `claude-sonnet-5-5`, `all_facts` | 14 of 37 | 31 of 37 | 33 of 37 | 31 of 37 | 36 of 37 |
+| `claude-sonnet-5-5`, `finding_only` | 18 of 37 | 33 of 37 | 36 of 37 | 32 of 37 | 36 of 37 |
+| `claude-haiku-5-5`, `loop` | 9 of 31 | 25 of 31 | 25 of 31 | 22 of 31 | 31 of 31 |
+| `claude-haiku-5-5`, `all_facts` | 15 of 34 | 24 of 34 | 33 of 34 | 23 of 34 | 31 of 34 |
+| `claude-haiku-5-5`, `finding_only` | 8 of 32 | 30 of 32 | 31 of 32 | 25 of 32 | 27 of 32 |
 
 **The paired view.** The arms share their cases, so the test compares each one-call arm with the loop case by case. An
 exact McNemar test reads the cases that only one arm got right. No difference from the loop is larger than chance, at p

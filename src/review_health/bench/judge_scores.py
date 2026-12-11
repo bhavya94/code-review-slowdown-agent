@@ -37,6 +37,7 @@ LABELS = JUDGE / "human_labels.json"
 KEY = JUDGE / "labelling_key.json"
 SAMPLE = JUDGE / "labelling_set.json"
 FEW = 5  # fewer fails than this from either rater, and kappa means little
+BEFORE = str(int(JUDGE_PROMPT_VERSION) - 1)  # the judge prompt version before the current one
 STORED, BROKEN = 20, 2  # labelling items: stored reports, and broken reports of each kind
 ELLIPSIS = re.compile(r"\.\.\.|…")
 REPORT = ("set", "case", "model", "prompt_version", "repeat", "break")
@@ -48,11 +49,13 @@ def report_key(grade: Mapping[str, Any]) -> Key:
     return tuple(grade[name] for name in REPORT)
 
 
-def graded(grades: list[dict[str, Any]], judge_model: str, judge_repeat: int = 1) -> dict[Key, Any]:
-    """The graded reports of this judge model, the current prompt version and one repeat: each report's lines."""
+def graded(grades: list[dict[str, Any]], judge_model: str, judge_repeat: int = 1,
+           version: str = JUDGE_PROMPT_VERSION) -> dict[Key, Any]:  # fmt: skip
+    """The graded reports of this judge model, one prompt version (the current one unless given) and one repeat:
+    each report's lines."""
     return {report_key(grade): grade["lines"] for grade in grades
             if (grade["judge_model"], grade["judge_prompt_version"], grade["judge_repeat"]) == (
-                judge_model, JUDGE_PROMPT_VERSION, judge_repeat) and grade["lines"] is not None}  # fmt: skip
+                judge_model, version, judge_repeat) and grade["lines"] is not None}  # fmt: skip
 
 
 def pass_shares(first: Mapping[Key, Any]) -> dict[str, dict[str, Share]]:
@@ -221,21 +224,33 @@ def labelling_files(chosen: list[Item], reports: Mapping[Key, Shown],
     return {"about": about, "rubric": rows, "items": items}, key
 
 
-def summary(judge_model: str, first: Mapping[Key, Any], second: Mapping[Key, Any],
-            people: Mapping[str, Agreement] | None) -> dict[str, Any]:  # fmt: skip
-    """The counts behind the judge's figures on the page, for `config/evals.json`. `people` is None with no labels."""
+def summary(
+    judge_model: str,
+    first: Mapping[Key, Any],
+    second: Mapping[Key, Any],
+    people: Mapping[str, Agreement] | None,
+    before: Mapping[str, Agreement] | None = None,
+) -> dict[str, Any]:
+    """The counts behind the judge's figures on the page, for `config/evals.json`. `people` is None with no labels.
+    `before` is the same labels against the prompt version before this one, or None when that version has no grades:
+    the labels shaped this version, so the two belong side by side."""
     found: dict[str, Any] = {"model": judge_model, "prompt_version": JUDGE_PROMPT_VERSION,
              "catch": {kind: {"line": catch.line, "caught": _counts(catch.caught), "before": _counts(catch.before)}
                        for kind, catch in catches(first).items()},
              "pass": {model: {line: _counts(value) for line, value in lines.items()}
                       for model, lines in pass_shares(first).items()},
              "self_agreement": {line: _counts(value) for line, value in self_agreement(first, second).items()},
-             "human": None}  # fmt: skip
-    if people is not None:
-        found["human"] = {line: {"table": list(agreed.table), "kappa": agreed.kappa, "low": agreed.low,
-                                 "high": agreed.high, "few": agreed.few}
-                          for line, agreed in people.items()}  # fmt: skip
+             "human": _agreed(people), "human_before": _agreed(before)}  # fmt: skip
     return found
+
+
+def _agreed(people: Mapping[str, Agreement] | None) -> dict[str, Any] | None:
+    """Each line's table, kappa and interval, as plain values."""
+    if people is None:
+        return None
+    return {line: {"table": list(agreed.table), "kappa": agreed.kappa, "low": agreed.low, "high": agreed.high,
+                   "few": agreed.few}
+            for line, agreed in people.items()}  # fmt: skip
 
 
 def _counts(value: Share) -> list[int]:

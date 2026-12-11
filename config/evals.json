@@ -70,7 +70,7 @@
   },
   "judge": {
     "model": "claude-sonnet-5-5",
-    "prompt_version": "1",
+    "prompt_version": "2",
     "catch": {
       "unsupported_claim": {
         "line": "grounded",
@@ -79,7 +79,7 @@
           12
         ],
         "before": [
-          9,
+          5,
           12
         ]
       },
@@ -97,11 +97,11 @@
       "certain_wording": {
         "line": "calibrated",
         "caught": [
-          10,
+          11,
           12
         ],
         "before": [
-          3,
+          2,
           12
         ]
       },
@@ -131,37 +131,37 @@
     "pass": {
       "claude-opus-5-5": {
         "grounded": [
-          11,
+          37,
           67
         ],
         "reasoned": [
-          30,
+          46,
           67
         ],
         "calibrated": [
-          43,
-          67
-        ],
-        "actionable": [
           57,
           67
         ],
+        "actionable": [
+          60,
+          67
+        ],
         "clear": [
-          55,
+          64,
           67
         ]
       },
       "claude-sonnet-5-5": {
         "grounded": [
-          8,
+          13,
           37
         ],
         "reasoned": [
-          29,
+          34,
           37
         ],
         "calibrated": [
-          28,
+          34,
           37
         ],
         "actionable": [
@@ -175,50 +175,112 @@
       },
       "claude-haiku-5-5": {
         "grounded": [
-          4,
+          9,
           31
         ],
         "reasoned": [
-          17,
+          25,
           31
         ],
         "calibrated": [
-          20,
+          25,
           31
         ],
         "actionable": [
-          23,
+          22,
           31
         ],
         "clear": [
-          27,
+          31,
           31
         ]
       }
     },
     "self_agreement": {
       "grounded": [
-        40,
+        37,
         40
       ],
       "reasoned": [
-        31,
+        38,
         40
       ],
       "calibrated": [
-        36,
+        38,
         40
       ],
       "actionable": [
-        35,
+        37,
         40
       ],
       "clear": [
-        37,
+        40,
         40
       ]
     },
     "human": {
+      "grounded": {
+        "table": [
+          14,
+          11,
+          0,
+          5
+        ],
+        "kappa": 0.2978723404255319,
+        "low": 0.11475409836065581,
+        "high": 0.5161290322580646,
+        "few": false
+      },
+      "reasoned": {
+        "table": [
+          19,
+          10,
+          0,
+          1
+        ],
+        "kappa": 0.11242603550295842,
+        "low": 0.0,
+        "high": 0.3283582089552241,
+        "few": true
+      },
+      "calibrated": {
+        "table": [
+          21,
+          7,
+          1,
+          1
+        ],
+        "kappa": 0.10447761194029842,
+        "low": -0.12244897959183684,
+        "high": 0.4000000000000001,
+        "few": true
+      },
+      "actionable": {
+        "table": [
+          24,
+          3,
+          1,
+          2
+        ],
+        "kappa": 0.4285714285714288,
+        "low": -0.05263157894736787,
+        "high": 0.7826086956521738,
+        "few": true
+      },
+      "clear": {
+        "table": [
+          26,
+          1,
+          1,
+          2
+        ],
+        "kappa": 0.6296296296296295,
+        "low": -0.03448275862068811,
+        "high": 1.0,
+        "few": true
+      }
+    },
+    "human_before": {
       "grounded": {
         "table": [
           6,
@@ -299,15 +361,15 @@
               16
             ],
             "grounded": [
-              8,
+              13,
               37
             ],
             "reasoned": [
-              29,
+              34,
               37
             ],
             "calibrated": [
-              28,
+              34,
               37
             ],
             "actionable": [
@@ -341,23 +403,23 @@
               16
             ],
             "grounded": [
-              10,
+              14,
               37
             ],
             "reasoned": [
-              26,
+              31,
               37
             ],
             "calibrated": [
-              29,
+              33,
               37
             ],
             "actionable": [
-              30,
+              31,
               37
             ],
             "clear": [
-              35,
+              36,
               37
             ],
             "first_try": [
@@ -383,23 +445,23 @@
               16
             ],
             "grounded": [
-              14,
+              18,
               37
             ],
             "reasoned": [
-              29,
+              33,
               37
             ],
             "calibrated": [
-              35,
+              36,
               37
             ],
             "actionable": [
-              29,
+              32,
               37
             ],
             "clear": [
-              34,
+              36,
               37
             ],
             "first_try": [
@@ -432,39 +494,39 @@
               "p": 1.0
             },
             "grounded": {
-              "both": 4,
-              "only_loop": 4,
-              "only_arm": 6,
-              "neither": 23,
-              "p": 0.7539
+              "both": 5,
+              "only_loop": 8,
+              "only_arm": 9,
+              "neither": 15,
+              "p": 1.0
             },
             "reasoned": {
-              "both": 21,
-              "only_loop": 8,
-              "only_arm": 5,
-              "neither": 3,
-              "p": 0.5811
+              "both": 30,
+              "only_loop": 4,
+              "only_arm": 1,
+              "neither": 2,
+              "p": 0.375
             },
             "calibrated": {
-              "both": 21,
-              "only_loop": 7,
-              "only_arm": 8,
+              "both": 31,
+              "only_loop": 3,
+              "only_arm": 2,
               "neither": 1,
               "p": 1.0
             },
             "actionable": {
-              "both": 24,
-              "only_loop": 6,
+              "both": 25,
+              "only_loop": 5,
               "only_arm": 6,
               "neither": 1,
               "p": 1.0
             },
             "clear": {
-              "both": 35,
-              "only_loop": 2,
+              "both": 36,
+              "only_loop": 1,
               "only_arm": 0,
               "neither": 0,
-              "p": 0.5
+              "p": 1.0
             }
           },
           "finding_only": {
@@ -483,39 +545,39 @@
               "p": 0.25
             },
             "grounded": {
-              "both": 5,
-              "only_loop": 3,
-              "only_arm": 9,
-              "neither": 20,
-              "p": 0.146
+              "both": 8,
+              "only_loop": 5,
+              "only_arm": 10,
+              "neither": 14,
+              "p": 0.3018
             },
             "reasoned": {
-              "both": 24,
-              "only_loop": 5,
-              "only_arm": 5,
-              "neither": 3,
+              "both": 32,
+              "only_loop": 2,
+              "only_arm": 1,
+              "neither": 2,
               "p": 1.0
             },
             "calibrated": {
-              "both": 26,
-              "only_loop": 2,
-              "only_arm": 9,
+              "both": 33,
+              "only_loop": 1,
+              "only_arm": 3,
               "neither": 0,
-              "p": 0.0654
+              "p": 0.625
             },
             "actionable": {
-              "both": 25,
-              "only_loop": 5,
-              "only_arm": 4,
-              "neither": 3,
-              "p": 1.0
+              "both": 27,
+              "only_loop": 3,
+              "only_arm": 5,
+              "neither": 2,
+              "p": 0.7266
             },
             "clear": {
-              "both": 34,
-              "only_loop": 3,
+              "both": 36,
+              "only_loop": 1,
               "only_arm": 0,
               "neither": 0,
-              "p": 0.25
+              "p": 1.0
             }
           }
         }
@@ -534,23 +596,23 @@
               16
             ],
             "grounded": [
-              4,
+              9,
               31
             ],
             "reasoned": [
-              17,
+              25,
               31
             ],
             "calibrated": [
-              20,
+              25,
               31
             ],
             "actionable": [
-              23,
+              22,
               31
             ],
             "clear": [
-              27,
+              31,
               31
             ],
             "first_try": [
@@ -576,23 +638,23 @@
               16
             ],
             "grounded": [
-              4,
+              15,
               34
             ],
             "reasoned": [
-              20,
+              24,
               34
             ],
             "calibrated": [
-              29,
+              33,
               34
             ],
             "actionable": [
-              21,
+              23,
               34
             ],
             "clear": [
-              29,
+              31,
               34
             ],
             "first_try": [
@@ -618,19 +680,19 @@
               16
             ],
             "grounded": [
-              4,
+              8,
               32
             ],
             "reasoned": [
-              24,
+              30,
               32
             ],
             "calibrated": [
-              28,
+              31,
               32
             ],
             "actionable": [
-              27,
+              25,
               32
             ],
             "clear": [
@@ -667,39 +729,39 @@
               "p": 0.125
             },
             "grounded": {
-              "both": 1,
-              "only_loop": 3,
-              "only_arm": 2,
-              "neither": 25,
-              "p": 1.0
+              "both": 2,
+              "only_loop": 7,
+              "only_arm": 10,
+              "neither": 12,
+              "p": 0.6291
             },
             "reasoned": {
-              "both": 12,
-              "only_loop": 5,
-              "only_arm": 8,
-              "neither": 6,
-              "p": 0.5811
+              "both": 19,
+              "only_loop": 6,
+              "only_arm": 3,
+              "neither": 3,
+              "p": 0.5078
             },
             "calibrated": {
-              "both": 18,
-              "only_loop": 2,
-              "only_arm": 9,
-              "neither": 2,
-              "p": 0.0654
+              "both": 24,
+              "only_loop": 1,
+              "only_arm": 6,
+              "neither": 0,
+              "p": 0.125
             },
             "actionable": {
-              "both": 16,
+              "both": 15,
               "only_loop": 7,
-              "only_arm": 4,
-              "neither": 4,
-              "p": 0.5488
+              "only_arm": 6,
+              "neither": 3,
+              "p": 1.0
             },
             "clear": {
-              "both": 24,
+              "both": 28,
               "only_loop": 3,
-              "only_arm": 3,
-              "neither": 1,
-              "p": 1.0
+              "only_arm": 0,
+              "neither": 0,
+              "p": 0.25
             }
           },
           "finding_only": {
@@ -719,38 +781,38 @@
             },
             "grounded": {
               "both": 2,
-              "only_loop": 2,
-              "only_arm": 2,
-              "neither": 22,
-              "p": 1.0
-            },
-            "reasoned": {
-              "both": 14,
-              "only_loop": 3,
-              "only_arm": 8,
-              "neither": 3,
-              "p": 0.2266
-            },
-            "calibrated": {
-              "both": 17,
-              "only_loop": 2,
-              "only_arm": 8,
-              "neither": 1,
-              "p": 0.1094
-            },
-            "actionable": {
-              "both": 17,
-              "only_loop": 4,
-              "only_arm": 6,
-              "neither": 1,
+              "only_loop": 6,
+              "only_arm": 4,
+              "neither": 16,
               "p": 0.7539
             },
-            "clear": {
-              "both": 20,
-              "only_loop": 4,
-              "only_arm": 3,
+            "reasoned": {
+              "both": 21,
+              "only_loop": 1,
+              "only_arm": 6,
+              "neither": 0,
+              "p": 0.125
+            },
+            "calibrated": {
+              "both": 21,
+              "only_loop": 1,
+              "only_arm": 6,
+              "neither": 0,
+              "p": 0.125
+            },
+            "actionable": {
+              "both": 15,
+              "only_loop": 6,
+              "only_arm": 6,
               "neither": 1,
               "p": 1.0
+            },
+            "clear": {
+              "both": 23,
+              "only_loop": 5,
+              "only_arm": 0,
+              "neither": 0,
+              "p": 0.0625
             }
           }
         }

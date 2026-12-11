@@ -50,8 +50,10 @@ def test_the_committed_figures_match_the_stored_runs_and_the_baseline_that_make_
     model, grades = JudgeSettings.load().model, read_grades()
     first, second = judge_scores.graded(grades, model, 1), judge_scores.graded(grades, model, 2)
     key = json.loads(judge_scores.KEY.read_text())
-    person = judge_scores.human(judge_scores.read_labels(judge_scores.LABELS, key), key, first)
-    assert summary["judge"] == judge_scores.summary(model, first, second, person)
+    labels = judge_scores.read_labels(judge_scores.LABELS, key)
+    earlier = judge_scores.graded(grades, model, 1, judge_scores.BEFORE)  # the prompt version that the labels shaped
+    assert summary["judge"] == judge_scores.summary(model, first, second, judge_scores.human(labels, key, first),
+                                                    judge_scores.human(labels, key, earlier))  # fmt: skip
     # The three-way part comes from the committed one-call runs and their grades, beside the stored ones.
     one_call, one_call_grades = read_runs(three_way.RUNS), read_grades(three_way.GRADES)
     assert summary["ablation"] == three_way_scores.summary(by_id, runs, one_call, grades, one_call_grades, model)
@@ -68,20 +70,23 @@ async def test_the_reply_writes_every_figure_as_text(tmp_path: Path) -> None:
     assert [(row["arm"], row["cases"], row["cause"], row["restraint"], row["cost"]) for row in sonnet] == [
         ("loop", "37", "10 of 21", "12 of 16", "$0.035"), ("all_facts", "37", "10 of 21", "11 of 16", "$0.059"),
         ("finding_only", "37", "8 of 21", "15 of 16", "$0.013")]  # fmt: skip
-    assert sonnet[0]["judge"]["calibrated"] == "28 of 37" and sonnet[2]["judge"]["calibrated"] == "35 of 37"
+    assert sonnet[0]["judge"]["calibrated"] == "34 of 37" and sonnet[2]["judge"]["calibrated"] == "36 of 37"
     assert body["ablation"]["reading"].startswith("With claude-sonnet-5-5 on 37 held-out cases, the loop named")
     assert body["judge"]["model"] == "claude-sonnet-5-5"
     assert body["judge"]["human"]["grounded"] == {
-        "person": "25 of 30", "judge": "6 of 30", "same": "11 of 30", "kappa": "0.10 [0.02, 0.20]", "note": "",
-        "table": "person, judge: pass-pass 6, pass-fail 19, fail-pass 0, fail-fail 5"}  # fmt: skip
+        "person": "25 of 30", "judge": "14 of 30", "same": "19 of 30", "kappa": "0.30 [0.11, 0.52]", "note": "",
+        "table": "person, judge: pass-pass 14, pass-fail 11, fail-pass 0, fail-fail 5"}  # fmt: skip
+    before = body["judge"]["human_before"]  # the same labels against the prompt version that they then shaped
+    assert (before["prompt_version"], before["lines"]["grounded"]["judge"]) == ("1", "6 of 30")
+    assert before["lines"]["grounded"]["kappa"] == "0.10 [0.02, 0.20]"
     assert body["judge"]["human"]["clear"]["note"] == "fewer than 5 fails from a rater: kappa means little"
     assert body["judge"]["human_reading"] == (
-        "Over the five lines, the judge passed 84 marks, and the person passed 82 of them too. "
-        "The judge failed 66 marks, and the person failed 12 of them."
+        "Over the five lines, the judge passed 107 marks, and the person passed 104 of them too. "
+        "The judge failed 43 marks, and the person failed 11 of them."
     )
     assert body["judge"]["catch"]["generic_actions"] == {"line": "actionable", "caught": "12 of 12",
                                                          "failed_unbroken": "2 of 12"}  # fmt: skip
-    assert body["judge"]["self_agreement"]["reasoned"] == "31 of 40"
+    assert body["judge"]["self_agreement"]["reasoned"] == "38 of 40"
     assert (body["detector"]["flagged"], body["detector"]["false_flags"]) == ("18 of 38", "1 of 48")
     assert body["agent"][0] == {"model": "claude-opus-5-5", "cause": "11 of 21", "restraint": "8 of 16",
                                 "first_try": "29 of 37", "cost": "$0.124", "seconds": "25.9 s"}  # fmt: skip
@@ -89,7 +94,7 @@ async def test_the_reply_writes_every_figure_as_text(tmp_path: Path) -> None:
     assert body["runs"] == {"count": "161", "cost": "$13.97"}
     assert body["weak"] == ["The detector misses 20 of 38 planted slowdowns of 3 times.",
                             "The confidence figure did no better than one fixed number.",
-                            "The judge is stricter than a person: it failed 66 marks, and the person failed 12 of "
+                            "The judge is stricter than a person: it failed 43 marks, and the person failed 11 of "
                             "them."]  # fmt: skip
 
 
