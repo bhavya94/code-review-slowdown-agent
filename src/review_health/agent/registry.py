@@ -16,7 +16,7 @@ from review_health.agent.tools import Ledger, Tools
 from review_health.config import AgentRules
 from review_health.finding.service import Finding, FindingService
 from review_health.signals.periods import Period
-from review_health.store.records import Investigation, StepRecord
+from review_health.store.records import Investigation, StepRecord, TranscriptEntry
 from review_health.store.store import Store
 
 log = logging.getLogger(__name__)
@@ -83,7 +83,9 @@ class Investigations:
             tools = Tools(self._findings, finding, period, Ledger())
 
             async def save(step: Step) -> None:
-                await self._store.upsert([_record(run.id, step)])
+                said = [] if step.transcript is None else [TranscriptEntry(run.id, step.number,
+                                                                           json.dumps(step.transcript))]  # fmt: skip
+                await self._store.upsert([_record(run.id, step)], said)
 
             saved = await Investigator(self._model, tools, rules, meter, save, self._confidence).run(finding, period)
         except Exception:

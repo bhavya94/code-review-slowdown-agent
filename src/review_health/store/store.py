@@ -17,6 +17,7 @@ from review_health.store.records import (
     Row,
     StepRecord,
     SyncState,
+    TranscriptEntry,
     to_text,
 )
 
@@ -75,9 +76,10 @@ class Store:
             await self._db.commit()
 
     async def delete_steps(self, investigation_id: str) -> None:
-        """Before a run starts again: its old steps go."""
+        """Before a run starts again: its old steps and their transcript go."""
         async with self._write_lock:
             await self._db.execute("DELETE FROM steps WHERE investigation_id = ?", (investigation_id,))
+            await self._db.execute("DELETE FROM transcript WHERE investigation_id = ?", (investigation_id,))
             await self._db.commit()
 
     async def _write(self, records: Sequence[Row], batch_size: int) -> None:
@@ -142,6 +144,9 @@ class Store:
 
     async def read_steps(self, investigation_id: str) -> list[StepRecord]:
         return await self._select(StepRecord, "investigation_id = ? ORDER BY number", (investigation_id,))
+
+    async def read_transcript(self, investigation_id: str) -> list[TranscriptEntry]:
+        return await self._select(TranscriptEntry, "investigation_id = ? ORDER BY number", (investigation_id,))
 
     async def spent_dollars(self) -> float:
         """What every investigation in the store has cost, for the whole-store dollar cap."""

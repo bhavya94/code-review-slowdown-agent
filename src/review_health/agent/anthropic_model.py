@@ -66,7 +66,8 @@ class AnthropicModel:
         usage = response.usage
         tokens = Usage(usage.input_tokens, usage.output_tokens, usage.cache_read_input_tokens or 0,
                        usage.cache_creation_input_tokens or 0)  # fmt: skip
-        return ModelReply(list(response.content), calls, tokens, response.stop_reason or "end_turn")
+        text = "\n\n".join(block.text for block in response.content if block.type == "text")
+        return ModelReply(list(response.content), calls, tokens, response.stop_reason or "end_turn", text)
 
     async def aclose(self) -> None:
         await self._client.close()

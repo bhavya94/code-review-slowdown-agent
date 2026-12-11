@@ -30,7 +30,12 @@ REMINDER = "Call submit_report with your report now. The run ends without a repo
 
 @dataclass(frozen=True)
 class Step:
-    """One step of a run: a model turn, with its tokens, or a tool call, with its input and the facts it returned."""
+    """One step of a run: a model turn, with its tokens, or a tool call, with its input and the facts it returned.
+
+    `transcript` is what the model wrote or saw in the step. A model turn: its text and the tool calls it asked for. A
+    tool call: the content that went back to the model, or None when none went back because the run ended. A report
+    adds the checker's errors. It holds no thinking and no provider field.
+    """
 
     number: int
     kind: str  # model or tool
@@ -40,6 +45,7 @@ class Step:
     input: dict[str, Any] | None = None
     fact_ids: tuple[str, ...] = ()
     error: str | None = None
+    transcript: dict[str, Any] | None = None
 
 
 class Investigator:
@@ -127,8 +133,13 @@ class Investigator:
                     self.checker_errors.append(check(result.report, self._tools.ledger.facts))
                     error = (REPAIR + "\n".join(f"- {problem}" for problem in self.checker_errors[-1])
                              if self.checker_errors[-1] else None)  # fmt: skip
+                ends = result.report is not None and (error is None or len(self.checker_errors) == 2)
+                said: dict[str, Any] = {"content": None if ends else error or result.content,
+                                        "is_error": error is not None and not ends}  # fmt: skip
+                if result.report is not None:
+                    said["checker_errors"] = self.checker_errors[-1]
                 await self._step("tool", started, tool=call.name, input=call.input, fact_ids=result.fact_ids,
-                                 error=error)  # fmt: skip
+                                 error=error, transcript=said)  # fmt: skip
                 if result.report is not None and error is None:
                     return result.report
                 if result.report is not None and len(self.checker_errors) == 2:
@@ -141,7 +152,8 @@ class Investigator:
         started = time.monotonic()
         reply = await model.turn(PROMPT.replace("MAX_TOOL_CALLS", str(self._rules.max_tool_calls)), SPECS, messages)
         self._meter.add(reply.usage)
-        await self._step("model", started, usage=reply.usage)
+        calls = [{"tool": call.name, "input": call.input} for call in reply.calls]
+        await self._step("model", started, usage=reply.usage, transcript={"text": reply.text, "calls": calls})
         return reply
 
     async def _step(self, kind: str, started: float, **details: Any) -> None:

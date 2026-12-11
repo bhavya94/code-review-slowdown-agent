@@ -95,3 +95,12 @@ CREATE TABLE IF NOT EXISTS steps (
     error              TEXT,
     PRIMARY KEY (investigation_id, number)
 ) STRICT;
+
+-- What the model wrote or saw in each step, as JSON: a model turn's text and tool calls, or what a tool call sent
+-- back to the model. A table of its own, so a store made before it gains it and the steps stay as they were.
+CREATE TABLE IF NOT EXISTS transcript (
+    investigation_id TEXT    NOT NULL REFERENCES investigations (id) ON DELETE CASCADE,
+    number           INTEGER NOT NULL,
+    content          TEXT    NOT NULL,
+    PRIMARY KEY (investigation_id, number)
+) STRICT;

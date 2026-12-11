@@ -1,4 +1,5 @@
-"""An investigation as a small JSON file: its row, its saved report and its steps, as the store holds them.
+"""An investigation as a small JSON file: its row, its saved report, its steps and its transcript, as the store holds
+them. Format 2 added the transcript; a file of format 1 still loads, with none.
 
 So a store with no model key can show a report that a real model wrote. Loading checks that the file belongs to the
 store: the same repository, the same sync time, and a period that the store covers with its baseline.
@@ -11,38 +12,43 @@ from pathlib import Path
 from typing import Any, Self
 
 from review_health.signals.periods import Period
-from review_health.store.records import Investigation, Row, StepRecord, to_text
+from review_health.store.records import Investigation, Row, StepRecord, TranscriptEntry, to_text
 from review_health.store.store import Store
 
-FORMAT = 1
-JSON_FIELDS: dict[type[Row], tuple[str, ...]] = {Investigation: ("report",), StepRecord: ("input", "fact_ids")}
+FORMAT = 2
+READS = (1, 2)  # format 1 has no transcript
+JSON_FIELDS: dict[type[Row], tuple[str, ...]] = {Investigation: ("report",), StepRecord: ("input", "fact_ids"),
+                                                 TranscriptEntry: ("content",)}  # fmt: skip
 """Fields that the store keeps as JSON text. The file holds them as JSON, so a reader can read the report."""
 
 
 @dataclass(frozen=True)
 class InvestigationFile:
-    """One finished investigation and its steps."""
+    """One finished investigation, its steps and its transcript."""
 
     investigation: Investigation
     steps: list[StepRecord]
+    transcript: list[TranscriptEntry]
 
     @classmethod
     async def from_store(cls, store: Store, investigation_id: str) -> Self:
         run = await store.read_investigation(investigation_id)
         if run is None or run.status != "done":
             raise ValueError(f"The store has no finished investigation with the ID {investigation_id!r}.")
-        return cls(run, await store.read_steps(run.id))
+        return cls(run, await store.read_steps(run.id), await store.read_transcript(run.id))
 
     def write(self, path: Path) -> None:
-        body = {"format": FORMAT, "investigation": _plain(self.investigation), "steps": list(map(_plain, self.steps))}
+        body = {"format": FORMAT, "investigation": _plain(self.investigation), "steps": list(map(_plain, self.steps)),
+                "transcript": list(map(_plain, self.transcript))}  # fmt: skip
         path.write_text(json.dumps(body, indent=2) + "\n")
 
     @classmethod
     def read(cls, path: Path) -> Self:
         body = json.loads(path.read_text())
-        if body.get("format") != FORMAT:
-            raise ValueError(f"{path} is not an investigation file of format {FORMAT}.")
-        return cls(_record(Investigation, body["investigation"]), [_record(StepRecord, s) for s in body["steps"]])
+        if body.get("format") not in READS:
+            raise ValueError(f"{path} is not an investigation file of format {' or '.join(map(str, READS))}.")
+        return cls(_record(Investigation, body["investigation"]), [_record(StepRecord, s) for s in body["steps"]],
+                   [_record(TranscriptEntry, entry) for entry in body.get("transcript", [])])  # fmt: skip
 
     async def to_store(self, store: Store) -> None:
         """Put the investigation into a store that holds its repository, synced to the same time, over its period."""
@@ -61,7 +67,7 @@ class InvestigationFile:
                              "periods.")  # fmt: skip
         if await store.find_investigation(run.repo, run.period, run.synced_through, run.model, run.prompt_version):
             raise ValueError("The store holds this investigation already: the same period, sync, model and prompt.")
-        await store.upsert([run], self.steps)
+        await store.upsert([run], self.steps, self.transcript)
 
 
 def _plain(record: Row) -> dict[str, Any]:

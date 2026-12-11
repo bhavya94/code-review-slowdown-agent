@@ -12,7 +12,7 @@ from review_health.api.errors import ApiError
 from review_health.api.finding_routes import From, To, not_covered, period_of
 from review_health.api.sync_routes import repo_name
 from review_health.finding.service import NotCovered
-from review_health.store.records import Investigation, StepRecord, to_text
+from review_health.store.records import Investigation, StepRecord, TranscriptEntry, to_text
 
 router = APIRouter()
 
@@ -50,7 +50,7 @@ async def list_investigations(owner: str, repo: str, start: From, end: To, reque
 
 @router.get("/v1/investigations/{investigation_id}")
 async def read_investigation(investigation_id: str, request: Request) -> dict[str, Any]:
-    """The status, the steps, and the report once the run is done."""
+    """The status, the steps, the transcript, and the report once the run is done."""
     run = await request.app.state.store.read_investigation(investigation_id)
     if run is None:
         raise ApiError(404, "not_found", f"No investigation has the ID {investigation_id!r}.")
@@ -65,6 +65,11 @@ async def _body(request: Request, run: Investigation) -> dict[str, Any]:
         item["shown"] = shown_in_evidence(item)  # the renderer's own strings, so a page formats no number
     body["report"] = report
     body["steps"] = [_step(step) for step in steps]
+    said: list[TranscriptEntry] = await request.app.state.store.read_transcript(run.id)
+    kinds = {step.number: (step.kind, step.tool) for step in steps}
+    # A running investigation may save a step between the two reads: its entry waits for the next read.
+    body["transcript"] = [{"number": entry.number, "kind": kinds[entry.number][0], "tool": kinds[entry.number][1]}
+                          | json.loads(entry.content) for entry in said if entry.number in kinds]  # fmt: skip
     return body
 
 

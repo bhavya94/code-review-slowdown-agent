@@ -149,7 +149,8 @@ The reply, with one of the 8 checks and one of the 20 evidence items:
                   "step": 0, "tool": "first_message"}],
     "run": {"kind": "model", "model_turns": 2, "read_tool_calls": 5, "submissions": 1, "cost_usd": 0.136115, "wall_seconds": 27.293}
   },
-  "steps": ["8 steps: 2 model turns, 5 tool calls and the report"]
+  "steps": ["8 steps: 2 model turns, 5 tool calls and the report"],
+  "transcript": ["one entry per step: what the model wrote, or what came back to it"]
 }
 ```
 
@@ -157,6 +158,10 @@ The reply, with one of the 8 checks and one of the 20 evidence items:
 - **How sure:** the confidence, 45% here. The bench found this figure weak. On held-out runs it scored worse than a
   constant forecast, which gives one fixed share to every report. See How we measure it.
 - **On what evidence:** each cited fact with its judgment, and the step and tool that returned it.
+- **What the model saw:** the transcript, in step order. A model turn gives the text the model wrote and the tool
+  calls it asked for, but not its thinking. A tool call gives the content that went back to the model, as it saw it. A
+  report gives the checker's errors, and the repair message when one went back. The investigation file carries the
+  transcript from format 2 on, and a file of format 1 still loads, with none.
 
 ## What the headline number means, and why this one
 

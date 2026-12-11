@@ -145,3 +145,33 @@ async def test_a_model_error_or_two_silent_turns_give_a_template(nine_weeks_db: 
     assert "the model call failed (overloaded)" in overloaded["report"]["summary"]
     assert silent["run"]["reason"] == "no_report" and model is not None
     assert model.requests[1]["messages"][-1]["content"].startswith("Call submit_report")  # the one reminder
+
+
+async def test_the_transcript_holds_what_the_model_wrote_and_exactly_what_it_saw(nine_weeks_db: Path) -> None:
+    store = await Store.open(nine_weeks_db)
+    try:
+        findings = FindingService(store, SETTINGS.detector)
+        finding = await findings.finding(REPO, PERIOD)
+        rules = SETTINGS.agent
+        model = FakeModel([Turn(calls=[("breakdown", {"signal": "reviews_done", "split": "reviewer"}),
+                                       ("signal_history", {"signal": "prs_opened"})], text="Reviewers first."),
+                           Turn(calls=[("submit_report", DIGIT)]), SUBMIT])  # fmt: skip
+        meter = CostMeter(rules.prices[rules.model], rules.max_dollars_per_run, rules.max_dollars_total, 0.0)
+        investigator = Investigator(model, Tools(findings, finding, PERIOD, Ledger()), rules, meter)
+        await investigator.run(finding, PERIOD)
+    finally:
+        await store.close()
+    said = {step.number: step.transcript for step in investigator.steps}
+    looked, repaired = model.requests[1]["messages"][-1]["content"], model.requests[2]["messages"][-1]["content"]
+    assert [(step.kind, step.tool) for step in investigator.steps] == [
+        ("model", None), ("tool", "breakdown"), ("tool", "signal_history"), ("model", None), ("tool", "submit_report"),
+        ("model", None), ("tool", "submit_report")]  # fmt: skip
+    assert said[1] == {"text": "Reviewers first.", "calls": [
+        {"tool": "breakdown", "input": {"signal": "reviews_done", "split": "reviewer"}},
+        {"tool": "signal_history", "input": {"signal": "prs_opened"}}]}  # fmt: skip
+    assert [said[2], said[3]] == [{"content": sent["content"], "is_error": False} for sent in looked]
+    assert said[4] == {"text": "", "calls": [{"tool": "submit_report", "input": DIGIT}]}
+    problem = "meaning has a digit outside a placeholder. Write each number as {{fact:ID}}."
+    assert said[5] == {"content": repaired[0]["content"], "is_error": True, "checker_errors": [problem]}
+    assert repaired[0]["content"].startswith("The report did not pass the checker.")  # the repair message
+    assert said[7] == {"content": None, "is_error": False, "checker_errors": []}  # it passed: nothing went back
