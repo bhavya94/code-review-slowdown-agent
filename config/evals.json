@@ -1,0 +1,71 @@
+{
+  "set": "held-out",
+  "prompt_version": "4",
+  "detector": {
+    "flagged": [
+      18,
+      38
+    ],
+    "false_flags": [
+      1,
+      48
+    ]
+  },
+  "agent": [
+    {
+      "model": "claude-opus-5-5",
+      "cause_match": [
+        11,
+        21
+      ],
+      "restraint": [
+        8,
+        16
+      ],
+      "first_try": [
+        29,
+        37
+      ],
+      "median_cost_usd": 0.124388,
+      "median_seconds": 25.88
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "cause_match": [
+        10,
+        21
+      ],
+      "restraint": [
+        12,
+        16
+      ],
+      "first_try": [
+        18,
+        37
+      ],
+      "median_cost_usd": 0.0354,
+      "median_seconds": 12.737
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "cause_match": [
+        10,
+        21
+      ],
+      "restraint": [
+        11,
+        16
+      ],
+      "first_try": [
+        9,
+        37
+      ],
+      "median_cost_usd": 0.005261,
+      "median_seconds": 22.29
+    }
+  ],
+  "runs": {
+    "count": 161,
+    "cost_usd": 13.972315
+  }
+}

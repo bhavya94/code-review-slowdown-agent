@@ -16,7 +16,8 @@ from review_health.agent.anthropic_model import AnthropicModel
 from review_health.agent.confidence import ConfidenceTable
 from review_health.agent.model import ModelClient
 from review_health.agent.registry import Investigations
-from review_health.api import errors, finding_routes, investigation_routes, setup_routes, sync_routes
+from review_health.api import errors, evals_routes, finding_routes, investigation_routes, setup_routes, sync_routes
+from review_health.bench import evals
 from review_health.bench.bundled import Bundled
 from review_health.config import Settings
 from review_health.finding.service import FindingService
@@ -70,6 +71,7 @@ def create_app(
         registry = SyncRegistry(store, client, PageParser(settings), settings.history_days)
         app.state.store, app.state.registry = store, registry
         app.state.settings, app.state.bundled = settings, Bundled(store)
+        app.state.evals = evals.read()  # the bench's figures, written by `review-health bench evals`
         app.state.findings = findings = FindingService(store, settings.detector)
         key = settings.anthropic_api_key
         real = AnthropicModel(key, settings.agent) if model is None and key else None
@@ -106,4 +108,5 @@ def create_app(
     app.include_router(sync_routes.router)
     app.include_router(finding_routes.router)
     app.include_router(investigation_routes.router)
+    app.include_router(evals_routes.router)
     return app

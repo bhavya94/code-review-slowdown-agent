@@ -479,7 +479,12 @@ every interval is wide.
 make bench    # every score of both sets as one table: no token, no key, no network; 114 s and 137 s on 2026-12-10
 make gate     # each score against bench/baseline.json; exits 1 when one is worse by more than 0.02
 uv run review-health bench score --set held-out   # one set in full, with the cause table and the confidence check
+uv run review-health bench evals                  # write config/evals.json, the held-out figures of GET /v1/evals
 ```
+
+`GET /v1/evals` replies the figures that the page's Evals tab shows, each as text such as `18 of 38`. They come from
+`config/evals.json`, which `bench evals` writes with the bench's own code. The service computes nothing for it. A test
+checks the file against the stored runs and against `bench/baseline.json`.
 
 To build the bench again, run these in order:
 
@@ -489,6 +494,7 @@ To build the bench again, run these in order:
 4. `bench cases`
 5. `bench confidence`
 6. `bench gate --update`
+7. `bench evals`
 
 The only paid command is
 `uv run --env-file .env review-health bench run --budget <dollars> [--model <id>] [--set tune|held-out]`. It prints
