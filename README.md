@@ -1,12 +1,12 @@
 # code-review-slowdown-agent
 
-A small Python service that watches how fast a public GitHub repository reviews its pull requests. It copies the
-repository's pull requests, reviews and issues into SQLite. For a period you choose, it computes 13 signals and
-compares each one with the 8 periods before it. Each signal comes back usual, borderline or unusual, and every number
-carries a stable fact ID that a report can cite. An agent can then investigate an unusual period: a model calls
-read-only tools, and code checks every word and number of its report before the service saves it.
+This service finds when code review slowed down on a public GitHub repository, and what likely caused it. It copies
+the repository's pull requests, reviews and issues into SQLite. Then it compares a period with the 8 periods before it.
+An agent names a likely cause, and code checks each number and verdict of its report before the service saves it.
 
-## Run it
+![The page on astral-sh/uv, 2026-11-10 to 2026-11-24. The median wait for a first review is 20.75 hours, against a usual 1.76 hours.](docs/page.png)
+
+## Run it in 60 seconds
 
 Needs [uv](https://docs.astral.sh/uv/), and nothing else. uv reads `.python-version` and fetches CPython 3.12 when the
 machine has none: 3.12.15, with uv 0.12.23. The demo needs no token, no model key, and no network after the install.
@@ -26,11 +26,19 @@ Open http://127.0.0.1:8000/?repo=astral-sh/uv&from=2026-11-10&to=2026-11-24
 ```
 
 The first file is a snapshot of `astral-sh/uv`: a year of pull requests, reviews and issues, with no login. The second
-is one stored investigation of the period 2026-11-10 to 2026-11-24. The link opens that period. There, the median wait
-for a first review is 20.75 hours, against a usual 1.76 hours. Bots wrote 84% of the reviews, against a usual 5%.
-Below the pull requests is the stored report. A real model wrote it, and code checked it before the service saved it. It
-names bots reviewing instead as the likely cause. `tests/test_demo.py` loads the same two files and checks these facts
-through the API.
+is one stored investigation of the period 2026-11-10 to 2026-11-24. The link opens that period. The page has three
+parts:
+
+1. **The period.** The headline signal in words, and one signal as bars over the 8 baseline periods and this one.
+   Here the median wait for a first review is 20.75 hours, against a usual 1.76 hours. Below come the 13 signals as
+   tiles. Bots wrote 84% of the reviews, against a usual 5%. Each status is a word; colour only adds to it.
+2. **The pull requests** of the selected bar: lines changed against hours to a first review, both on log scales. A
+   pull request that still waits is a hollow dot on the top line. Each number links to the pull request on GitHub.
+3. **The investigation.** The stored report. A real model wrote it, and code checked it before the service saved it.
+   It names bots reviewing instead as the likely cause. Each number in its text is a button. It lights the number's
+   fact in the evidence table, and that row names the step and the tool that returned the fact.
+
+`tests/test_demo.py` loads the same two files and checks these facts through the API.
 
 The demo server has no model key, so the button saves a template report beside the stored one. The first line of
 each report says who wrote it: a model, or code from a template. The page opens the newest report that a model wrote,
@@ -47,70 +55,126 @@ How long it takes: in a fresh clone, from the start of `make demo` to the first 
 
 With an empty cache, uv downloads every package, and in the last case Python too. A slower network adds time there.
 
-The tests need no network and no token.
+`make help` lists every target. The tests and the lint need no network, no token and no key:
 
 ```sh
-make setup && make test && make lint
+make test && make lint
 ```
 
-The sync reads GitHub with a token from the `GITHUB_TOKEN` environment variable, and from nowhere else. A
-fine-grained token with read access to public repositories is enough. Keep it in a `.env` file, which git ignores.
+## The two questions it answers
+
+The service answers two questions over HTTP. Run `make demo`, and use a second terminal.
+
+### What changed in this period?
 
 ```sh
-uv run --env-file .env review-health sync astral-sh/uv            # copy about 150 days of history
-uv run --env-file .env review-health serve                         # the API on http://127.0.0.1:8000
 curl "http://127.0.0.1:8000/v1/repos/astral-sh/uv/review-health?from=2026-11-10&to=2026-11-24"
-uv run --env-file .env review-health recount astral-sh/uv 2026-11-10 2026-11-24   # check the numbers
 ```
 
-The API can start a sync too: `POST /v1/repos/{owner}/{repo}/sync`. `GET /v1/repos/{owner}/{repo}/pull-requests`
-lists the period's pull requests with their waits, and `/docs` describes every route. The store is
-`data/review_health.db`, a copy of GitHub data: to reset it, delete the file, and the next sync rebuilds it.
-Settings that are not secret live in `config/review_health.toml`.
+The reply holds the 13 signals. Here is one of them, with its 8 baseline facts cut:
 
-## The page
+```json
+{
+  "repo": "astral-sh/uv",
+  "period": "2026-11-10..2026-11-24",
+  "headline": "median_first_review_wait_hours",
+  "synced_through": "2026-12-09T15:35:17Z",
+  "caveats": {"still_waiting_for_first_review": 13, "still_open": 15},
+  "signals": [
+    {
+      "signal": "median_first_review_wait_hours",
+      "fact": {"id": "median_first_review_wait_hours/all:all/2026-11-10..2026-11-24", "value": 20.7518, "unit": "hours", "n": 36},
+      "baseline": ["8 facts like the one above, one for each earlier period"],
+      "center": 1.7606, "score": 18.9913, "status": "unusual", "direction": "up",
+      "shown": {"fact": "20.75 hours", "n": "36", "center": "1.76 hours", "score": "18.99"}
+    }
+  ]
+}
+```
 
-`GET /` serves one page. Choose a repository that the store holds and a period of 7 to 31 days. A link such as
-`/?repo=astral-sh/uv&from=2026-11-10&to=2026-11-24` opens that period. The page has three parts:
+Each signal has a fact with a stable ID, and the 8 baseline facts. The `center` is the median of the baseline. The
+`score` says how far the period sits from it, and the `status` is `usual`, `borderline` or `unusual`. `shown` holds
+the strings that the renderer writes, so the page formats no number. In this period two signals are unusual: this
+wait, and the bot review share. `GET /v1/repos/{owner}/{repo}/pull-requests` lists the period's pull requests with
+their waits. `/docs` describes every route.
 
-1. **The period.** The headline signal in words, and one signal as bars over the 8 baseline periods and this one.
-   Then the 13 signals as tiles. Each status is a word; colour only adds to it.
-2. **The pull requests** of the selected bar: lines changed against hours to a first review, both on log scales. A
-   pull request that still waits is a hollow dot on the top line. Each number links to the pull request on GitHub.
-3. **The investigation.** The stored report of the period, or a new run with its steps as they come. Each number in
-   the report's text is a button that lights its fact in the evidence table. That row names the step and the tool
-   that returned the fact.
+### Why, how sure, and on what evidence?
 
-To see the page with real data and no token or model key, run `make demo`, as Run it says.
+```sh
+curl -X POST "http://127.0.0.1:8000/v1/repos/astral-sh/uv/review-health/investigations?from=2026-11-10&to=2026-11-24"
+```
 
-The page is plain HTML, one CSS file and a few JavaScript modules in `src/review_health/api/page/`, with no build step.
-It loads nothing from another origin, and its own `Content-Security-Policy` header allows no inline script. A model
-writes the report's prose. So the script builds each node and sets its text, and never parses API text as HTML. Tests
-check both. Every number comes from the API. Each fact in a reply carries `shown`: the strings that the renderer writes
-for it. This holds for each signal and baseline fact of the finding, each pull request row, and each evidence item of a
-report. So the page formats no fact, and it agrees with the rendered text. It writes only axis ticks and whole counts
-itself. A route lists a period's stored investigations, newest first and without their reports:
-`GET /v1/repos/{owner}/{repo}/review-health/investigations?from=&to=`.
+```json
+{"id":"3fdc89102e9f4463913e356be73440f0","status":"running","link":"/v1/investigations/3fdc89102e9f4463913e356be73440f0"}
+```
 
-## What the headline means, and why
+The POST replies 202 and starts a run. With a model key, the run is the agent of the next sections. The demo has no
+key, so code writes a template report at once, at no cost. The same POST again replies 200 with the stored run. A GET
+on the same path lists the period's runs, newest first:
 
-The headline signal is the **median wait for a first review**: for each pull request that opened for review in the
-period, the hours from that moment to the first review by another person. It is the stage where an author waits on
-someone else and can do nothing about it, so a slowdown there is the one a team feels first.
+```json
+[
+  {"id": "3fdc89102e9f4463913e356be73440f0", "status": "done", "model": "none", "cost_usd": 0.0, "report_kind": "template"},
+  {"id": "e3c07d0acf0045d597b7cc4d9abaf05f", "status": "done", "model": "claude-opus-5-5", "prompt_version": "4",
+   "cost_usd": 0.136115, "report_kind": "model", "link": "/v1/investigations/e3c07d0acf0045d597b7cc4d9abaf05f"}
+]
+```
+
+The second run is the stored report that a model wrote. GET its link:
+
+```sh
+curl http://127.0.0.1:8000/v1/investigations/e3c07d0acf0045d597b7cc4d9abaf05f
+```
+
+The reply, with one of the 8 checks and one of the 20 evidence items:
+
+```json
+{
+  "status": "done", "model": "claude-opus-5-5", "prompt_version": "4",
+  "report": {
+    "rendered": {
+      "summary": "The median wait for a first review from a person was 20.75 hours, against a usual 1.76 hours. Over the same period, bots wrote 84% of all reviews, against a usual 5%. ...",
+      "checks": [{"cause": "bots_reviewed_instead", "verdict": "supported",
+                  "reason": "The bot share of reviews was 84%, unusual and up from a usual 5%. This rise goes together with the longer wait for a person's first review.",
+                  "fact_ids": ["bot_review_share/all:all/2026-11-10..2026-11-24", "..."]}],
+      "likely_cause": "bots_reviewed_instead"
+    },
+    "confidence": 0.4545,
+    "confidence_status": "calibrated_on_planted_problems",
+    "confidence_note": "45%: of 9 bench reports with similar evidence, 4 named the planted cause. The bench uses planted problems, which are simpler than real ones.",
+    "evidence": [{"id": "median_first_review_wait_hours/all:all/2026-11-10..2026-11-24", "value": 20.7518, "unit": "hours", "n": 36,
+                  "judgment": {"center": 1.7606, "score": 18.9913, "status": "unusual", "direction": "up"},
+                  "step": 0, "tool": "first_message"}],
+    "run": {"kind": "model", "model_turns": 2, "read_tool_calls": 5, "submissions": 1, "cost_usd": 0.136115, "wall_seconds": 27.293}
+  },
+  "steps": ["8 steps: 2 model turns, 5 tool calls and the report"]
+}
+```
+
+- **Why:** the likely cause, and a check of each cause on the list with its verdict and its facts.
+- **How sure:** the confidence, 45% here. The bench found this figure weak. On held-out runs it scored worse than a
+  constant forecast, which gives one fixed share to every report. See How we measure it.
+- **On what evidence:** each cited fact with its judgment, and the step and tool that returned it.
+
+## What the headline number means, and why this one
+
+The headline signal is the **median wait for a first review**. For each pull request that opened for review in the
+period, it takes the hours from that moment to the first review by another person. At this stage the author waits on
+someone else and can do nothing about it. So a slowdown there is the one a team feels first.
 
 - **What it counts.** Pull requests by people, not drafts, timed from when they became ready for review. A review
-  counts when another person submits it; a self-review or a bot's review does not.
-- **What it leaves out.** Pull requests that still wait. A pull request with no review yet has no wait to count, so
-  each finding also reports how many still wait: they can only raise the median later.
-- **Why a median.** A few pull requests that wait for weeks would swamp a mean. The median says what a typical
-  author sees.
+  counts when another person submits it. A self-review or a bot's review does not count.
+- **What it leaves out.** Pull requests that still wait. Such a pull request has no wait to count yet. So each finding
+  also reports how many still wait, because they can only raise the median later.
+- **Why a median.** A few pull requests that wait for weeks would swamp a mean. The median says what a typical author
+  sees.
 - **Why against the repository's own past.** Teams differ: a 4-hour wait is slow for one project and fast for
-  another. So the service compares a period with the 8 periods of the same length just before it. It scores the
-  distance from their median in units of their spread, with a floor so a very steady past cannot make a tiny change
-  look huge. A score of 5.0 or more marks the signal unusual, and 3.5 to 5.0 marks it borderline. A fixed limit would
-  be wrong for most repositories.
+  another. A fixed limit would be wrong for most repositories. So the service compares a period with the 8 periods of
+  the same length just before it. The score is the distance from their median, in units of their spread. A floor on
+  the spread stops a very steady past from making a tiny change look huge. A score of 5.0 or more marks the signal
+  unusual, and 3.5 to 5.0 marks it borderline.
 
-## Counting rules
+### Counting rules
 
 | Rule | How it works |
 |---|---|
@@ -121,16 +185,20 @@ someone else and can do nothing about it, so a slowdown there is the one a team 
 | First review | The earliest review by another person at or after the open time, and not after a merge or close. |
 | Which period | A duration belongs to the period its pull request opened in. A count belongs to its event's period. |
 | Review pairs | Each reviewer counts once per pull request, on any pull request, whoever wrote it. |
-| Later events | Events after the last sync started are ignored, so a finding barely shifts while a sync runs. |
-| Text | No title, description, comment or file path is stored. File paths only set two flags, then are dropped. |
-| Status | `unusual` at a score of 5.0 or more, either way; `borderline` from 3.5; `usual` below. A median or share of fewer than 10 items is `too_few`, and so is a baseline with fewer than 6 values. Issue signals with issues off are `not_available`. |
+| Later events | The finding ignores events after the last sync started. So a finding barely shifts while a sync runs. |
+| Text | The store holds no title, description, comment or file path. File paths set two flags, and then go. |
+| Status | `unusual` at a score of 5.0 or more, either way. `borderline` from 3.5, and `usual` below. A median or a share of fewer than 10 items is `too_few`. So is a baseline with fewer than 6 values. With issues turned off, the two issue signals are `not_available`. |
 
-The 13 signals: pull requests opened and merged; median time to merge; median wait for a first review; median time
-from first review to merge; reviews done; active reviewers; the top-two review share; the unreviewed-merge share;
-the bot review share; median change size; issues opened and closed. A repository with issues turned off gets
-`not_available` for the two issue signals.
+The 13 signals:
 
-## The agent
+- pull requests opened, and pull requests merged;
+- the median time to merge, the median wait for a first review, and the median time from first review to merge;
+- reviews done, active reviewers, and the share of review pairs by the two busiest reviewers;
+- the share of merges with no review before them, and the share of reviews by bots;
+- the median change size;
+- issues opened, and issues closed.
+
+## How the agent works, and what code refuses
 
 One model in a loop investigates one period. It reads the finding, calls read-only tools, and submits a typed report.
 The model proposes; code decides what leaves the service.
@@ -142,22 +210,6 @@ POST investigation -> first message: the finding as facts with IDs
                               -> fails once: one repair turn -> fails again: template report from code
 ```
 
-What code checks, on every report:
-
-- Every fact ID it cites came from the first message or a tool in this run.
-- No text field holds a digit. The model writes `{{fact:ID}}`, `{{n:ID}}`, `{{center:ID}}` or `{{score:ID}}`, and
-  code fills in the number with its unit. A unit right after a placeholder, such as "hours", is refused.
-- A `supported` check cites a fact that shows what its cause expects. A group cause, `one_group_got_slower` or
-  `one_reviewer_stepped_back`, also needs another group of the same split that stays usual: otherwise the change is
-  the whole period's, not one group's.
-- A `ruled_out` check on a whole-period cause cites the fact of each of its signals, and each is usual or moved the
-  other way. A borderline fact neither supports a cause nor rules one out.
-- The likely cause rests on a supported check. The shape: known causes and verdicts, one to five sentences of
-  summary, one to three of each reason and of the meaning, at most three actions.
-
-No title, comment or file path is in the store, so no text from GitHub reaches the model. No login reaches the
-model, a report or a reply: reviewers appear as `reviewer_a`, `reviewer_b`, ranked by their usual review count.
-
 ### The tools
 
 | Tool | Input | Returns |
@@ -167,16 +219,20 @@ model, a report or a reply: reviewers appear as `reviewer_a`, `reviewer_b`, rank
 | `list_pull_requests` | an order and a limit of 1 to 20 | per pull request: wait, time to merge and size as facts, two flags, state |
 | `submit_report` | the report | nothing; it ends the run |
 
-Three splits cut the pull request signals: `size_band` by lines changed, from xs to xl; `kind`, which is docs only,
-touches tests, or other; and `author_group`, which is new, occasional or frequent by the author's pull requests in
-the other periods. The `reviewer` split cuts `reviews_done`. A bad tool call comes back to the model as an error
-result, and counts as a call. A call past the cap does not run: its error says to submit the report.
+Three splits cut the pull request signals:
+
+- `size_band`, by lines changed, from xs to xl;
+- `kind`: docs only, touches tests, or other;
+- `author_group`: new, occasional or frequent, by the author's pull requests in the other periods.
+
+The `reviewer` split cuts `reviews_done`. A bad tool call comes back to the model as an error result, and counts as a
+call. A call past the cap does not run: its error says to submit the report.
 
 ### The report and the cause list
 
 The model writes a summary, cause checks, a likely cause, what it means, and up to three actions. Each check names a
-cause, a verdict (`supported`, `ruled_out` or `still_possible`), a reason and its fact IDs. The causes are fixed, so a
-later bench can grade an answer.
+cause, a verdict (`supported`, `ruled_out` or `still_possible`), a reason and its fact IDs. The cause list is fixed,
+so the bench can grade an answer.
 
 | Cause | Supported when |
 |---|---|
@@ -190,43 +246,75 @@ later bench can grade an answer.
 | `sample_too_small` | The whole period's wait is `too_few`. |
 | `none_of_these` | No cause on the list fits; any verdict. |
 
-Code adds three parts. The text with its numbers. The evidence chain: each cited fact, its judgment, and the step
-that returned it. The run record: model turns, tokens, cost, time, model and prompt version, and two counts of tool
-calls. `read_tool_calls` counts the calls that count against the cap: a bad call does, a call refused at the cap does
-not. `submissions` counts the reports submitted: more than one means the first did not pass.
+### What code checks, on every report
+
+- Every fact ID that it cites came from the first message or from a tool in this run.
+- No text field holds a digit. The model writes `{{fact:ID}}`, `{{n:ID}}`, `{{center:ID}}` or `{{score:ID}}`. Code
+  fills in the number with its unit. The checker refuses a unit right after a placeholder, such as "hours".
+- A `supported` check cites a fact that shows what its cause expects. A group cause, `one_group_got_slower` or
+  `one_reviewer_stepped_back`, also needs another group of the same split that stays usual. Otherwise the change
+  belongs to the whole period, not to one group.
+- A `ruled_out` check on a whole-period cause cites the fact of each of its signals. Each of them is usual, or moved
+  the other way. A borderline fact neither supports a cause nor rules one out.
+- The likely cause rests on a supported check.
+- The shape: known causes and verdicts, and one to five sentences of summary. Each reason and the meaning hold one to
+  three sentences, and there are at most three actions.
+
+Code adds three parts to a report that passes:
+
+1. The text with its numbers.
+2. The evidence chain: each cited fact, its judgment, and the step that returned it.
+3. The run record: model turns, tokens, cost, time, model and prompt version, and two counts of tool calls.
+   `read_tool_calls` counts the calls that count against the cap. A bad call counts; a call refused at the cap does
+   not. `submissions` counts the reports submitted: more than one means that the first did not pass.
+
+### The confidence
 
 The confidence is a lookup in `config/confidence.json`, which the bench fits. It means one thing: of bench reports with
 similar evidence, this share named the cause that the bench planted. Code computes the evidence key from the typed
 report and its cited facts, never from the model's words. When the table has the run's model and prompt version, the
 report says `calibrated_on_planted_problems`. Otherwise, and for every template report, the confidence is `null`,
-marked `not_calibrated`. Planted problems are simpler than real ones, so the figure is not how often a report on a real
-period is right. Each saved report also has `confidence_note`, one or two sentences that code writes, never the model:
-the figure as a percent, the counts behind it and its limit, or with no figure, why there is none.
+marked `not_calibrated`.
 
-### The caps
+The figure is weak. The table has three bins, fitted on 30 tuning runs. On the held-out runs it scored worse than a
+constant forecast, as How we measure it shows. Planted problems are also simpler than real ones. So the figure does
+not say how often a report on a real period is right. Each saved report has a `confidence_note` that code writes,
+never the model. It gives the figure as a percent, with the counts behind it and its limit. With no figure, it says
+why there is none.
 
-The TOML file holds them: 8 tool calls before the report, 12 model turns, 90 seconds, 1 dollar per run, and 5 dollars
-for every investigation in the store. A tool call past its cap gets an error, and the run goes on. Any other cap that
-is hit ends the run with the template report, which names the cap. So do no model key, a model error, and a report
-that fails the checker twice. The template lists the unusual signals and the caveats, all from code.
+### The caps and the template
 
-### Run an investigation
+The TOML file holds the caps:
 
-The model key comes from `ANTHROPIC_API_KEY` in the environment, and from nowhere else. Put it in `.env` beside the
-GitHub token. The default model is `claude-opus-5-5`, with adaptive thinking at medium effort.
+| Cap | Value |
+|---|---|
+| Tool calls before the report | 8 |
+| Model turns | 12 |
+| Seconds | 90 |
+| Dollars per run | 1 |
+| Dollars for every investigation in the store | 5 |
 
-```sh
-uv run --env-file .env review-health serve
-curl -X POST "http://127.0.0.1:8000/v1/repos/astral-sh/uv/review-health/investigations?from=2026-11-10&to=2026-11-24"
-curl http://127.0.0.1:8000/v1/investigations/{id}    # the id from the reply: status, steps, and then the report
-```
+A tool call past its cap gets an error, and the run goes on. Any other cap that is hit ends the run with the template
+report, which names the cap. So do no model key, a model error, and a report that fails the checker twice. The
+template lists the unusual signals and the caveats, all from code.
 
-The POST replies 202 for a new run, or 200 with the stored investigation when the same one exists: the same
-repository, period, sync, model and prompt version. A failed or interrupted run starts again. With no key, the run
-saves the template report under the model `none`, and costs nothing.
+### What the model cannot do
 
-One cache breakpoint sits on the system prompt. It caches the tools and the system prompt, the part that every run
-shares. The conversation after it is not cached, because a run of two or three turns never reads it back.
+Each line names the test that proves it.
+
+| The model cannot | Because | Test |
+|---|---|---|
+| Invent a number | No text field may hold a digit. Code writes each number from a fact. | `tests/test_checker.py`: `test_a_digit_outside_a_placeholder_is_caught`, `test_a_unit_right_after_a_placeholder_is_caught` |
+| Cite a fact that no tool returned | The checker knows each fact ID of the run. | `tests/test_checker.py`: `test_an_unknown_fact_id_is_caught_in_a_placeholder_and_in_a_check` |
+| Call a verdict that its facts do not support | The cause rules check each verdict against its facts. | `tests/test_checker.py`: `test_a_supported_verdict_needs_a_fact_that_shows_its_cause`, `test_a_ruled_out_verdict_needs_every_signal_of_its_cause`, `test_a_likely_cause_needs_a_supported_check` |
+| Name a cause that is not on the list | The report type takes known causes and verdicts only. | `tests/test_report.py`: `test_a_report_takes_known_causes_and_verdicts_only` |
+| See a login, or any text from GitHub | The queries ask for no text, and the store holds none. Reviewers appear as `reviewer_a`, `reviewer_b`, ranked by their usual review count. | `tests/test_github_client.py`: `test_queries_ask_for_no_text`; `tests/test_investigation_routes.py`: `test_no_login_reaches_the_model_or_any_reply` |
+| Pass a cap | Code counts each call, turn, second and dollar. | `tests/test_investigator.py`: `test_each_cap_ends_the_run_with_a_template_that_names_it` |
+| Set its own confidence | Code looks the figure up from the typed report. | `tests/test_confidence.py`: `test_the_evidence_key_comes_from_the_report_and_its_facts` |
+
+What the model can still get wrong: it can name a wrong cause that the rules allow, as How we measure it shows. It can
+also put a placeholder in the wrong sentence, such as a sample size given as a wait. The checker reads numbers and
+verdicts, not meaning.
 
 ### What a run costs, at prompt version 3
 
@@ -314,8 +402,8 @@ are not independent, so the intervals are too narrow.
 
 ### The results
 
-The detector's threshold and watch level came from a rule fixed before any score: the lowest threshold whose flag rate
-on the tuning repositories is 10% or less, else the lowest flag rate. No threshold reached 10%; 5.0 had the lowest
+The detector's threshold and watch level came from a rule fixed before any score. The rule takes the lowest threshold
+whose flag rate on the tuning repositories is 10% or less, else the lowest flag rate. No threshold reached 10%; 5.0 had the lowest
 rate, 5 of 48 periods. So the threshold is 5.0 and the watch level 3.5.
 
 Layer 1, the detector:
@@ -397,6 +485,45 @@ To build the bench again: `review-health snapshot export`, `bench fitness`, `ben
 freeze), `bench cases`, `bench confidence`, and `bench gate --update`. The only paid command is
 `uv run --env-file .env review-health bench run --budget <dollars> [--model <id>] [--set tune|held-out]`. It prints
 its plan and its cost first, skips each stored run, and starts a run only while the budget cannot be passed.
+
+## Use your own repository
+
+The demo reads a committed snapshot. To read any public repository, the service needs a GitHub token, and for the
+agent a model key. Each comes from the environment, and from nowhere else.
+
+1. Make a fine-grained GitHub token with read access to public repositories, and nothing more.
+2. Put it in a `.env` file as `GITHUB_TOKEN`, which git ignores. For the agent, add `ANTHROPIC_API_KEY` beside it.
+3. Copy the repository into the store, start the service, and open the page:
+
+```sh
+uv run --env-file .env review-health sync astral-sh/uv            # copy about 150 days of history
+uv run --env-file .env review-health serve                         # the API and the page on http://127.0.0.1:8000
+curl "http://127.0.0.1:8000/v1/repos/astral-sh/uv/review-health?from=2026-11-10&to=2026-11-24"
+curl -X POST "http://127.0.0.1:8000/v1/repos/astral-sh/uv/review-health/investigations?from=2026-11-10&to=2026-11-24"
+curl http://127.0.0.1:8000/v1/investigations/{id}    # the id from the reply: status, steps, and then the report
+```
+
+The page is at `/`, and a link such as `/?repo=astral-sh/uv&from=2026-11-10&to=2026-11-24` opens a period. The API can
+start a sync too: `POST /v1/repos/{owner}/{repo}/sync`. The store is `data/review_health.db`, a copy of GitHub data.
+To reset it, delete the file, and the next sync rebuilds it.
+
+The investigation POST replies 202 for a new run. It replies 200 with the stored investigation when the same one
+exists: the same repository, period, sync, model and prompt version. A failed or interrupted run starts again. With
+no key, the run saves the template report under the model `none`, and costs nothing.
+
+`config/review_health.toml` holds every setting that is not secret:
+
+- the bot list, for bot accounts that GitHub types as users;
+- the file path patterns that set the docs and test flags;
+- the store's path, and how far back a first sync reaches;
+- the detector's threshold, watch level and floors;
+- the model, its effort and its caps, and the price of each model.
+
+The default model is `claude-opus-5-5`, with adaptive thinking at medium effort. The bench measured two cheaper models
+too, in How we measure it. Which model should be the default is still open.
+
+One cache breakpoint sits on the system prompt. It caches the tools and the system prompt, the part that every run
+shares. The conversation after it is not cached, because a run of two or three turns never reads it back.
 
 ## Layers
 
