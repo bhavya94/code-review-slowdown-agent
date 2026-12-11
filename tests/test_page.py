@@ -13,7 +13,9 @@ from review_health.config import Settings
 
 PAGE = Path(__file__).resolve().parents[1] / "src" / "review_health" / "api" / "page"
 STATIC = sorted(path for path in (PAGE / "static").rglob("*") if path.is_file())
-TYPES = {".js": {"text/javascript", "application/javascript"}, ".css": {"text/css"}, ".svg": {"image/svg+xml"}}
+TYPES = {".js": {"text/javascript", "application/javascript"}, ".css": {"text/css"}, ".svg": {"image/svg+xml"},
+         ".woff2": {"font/woff2"}, ".txt": {"text/plain"}}  # fmt: skip
+CODE = {".html", ".js", ".css", ".svg"}  # what a browser reads for the page; a licence text is not one of them
 UNSAFE = re.compile(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write")
 URL = re.compile(r"\bhttps?://[^\s\"'`)<>]*")
 VERSION = static_version(PAGE / "static")
@@ -65,11 +67,24 @@ def test_no_script_parses_text_as_markup() -> None:
 
 def test_the_page_loads_nothing_from_another_origin_and_runs_no_inline_code() -> None:
     html = (PAGE / "index.html").read_text()
-    files = {path.name: path.read_text() for path in [PAGE / "index.html", *STATIC]}
-    assert {name: found for name, text in files.items() if (found := set(URL.findall(text)) - ALLOWED)} == {}
+    files = {path: path.read_text() for path in [PAGE / "index.html", *STATIC] if path.suffix in CODE}
+    assert {path.name: found for path, text in files.items() if (found := set(URL.findall(text)) - ALLOWED)} == {}
     assert re.findall(r'(?:src|href)="(?!/static/)[^"]*"', html) == []  # nor a protocol-relative //host
     assert re.findall(r"<script(?![^>]*\bsrc=)|<style|\sstyle=|\son[a-z]+=", html) == []
-    assert [name for name, text in files.items() if "@import" in text or "url(" in text] == []
+    assert [path.name for path, text in files.items() if "@import" in text] == []
+    # The one url() kind is a font file beside its style sheet, so it is served under the same versioned path.
+    found = {(path, link) for path, text in files.items() for link in re.findall(r"url\(([^)]*)\)", text)}
+    assert found and all(re.fullmatch(r"[a-z0-9-]+\.woff2", link) and (path.parent / link).is_file()
+                         for path, link in found)  # fmt: skip
+
+
+def test_each_font_is_declared_and_has_its_licence_beside_it() -> None:
+    fonts = PAGE / "static" / "fonts"
+    declared = set(re.findall(r"url\(([^)]*)\)", (fonts / "fonts.css").read_text()))
+    assert declared == {path.name for path in fonts.glob("*.woff2")} and len(declared) == 4
+    families = {re.sub(r"(-[0-9]{3})?-latin\.woff2$", "", name) for name in declared}
+    assert {path.name for path in fonts.glob("*.txt")} == {f"{family}-OFL.txt" for family in families}
+    assert all("SIL Open Font License, Version 1.1" in (fonts / f"{family}-OFL.txt").read_text() for family in families)
 
 
 async def test_each_static_link_names_the_version_and_only_the_page_is_checked_again(tmp_path: Path) -> None:
@@ -80,7 +95,7 @@ async def test_each_static_link_names_the_version_and_only_the_page_is_checked_a
         old_version = await client.get("/static/0123456789ab/js/main.js")
         no_version = await client.get("/static/js/main.js")
     links = re.findall(r'(?:src|href)="(/static/[^"]*)"', page.text)
-    assert len(links) == 3 and all(link.startswith(f"/static/{VERSION}/") for link in links)
+    assert len(links) == 4 and all(link.startswith(f"/static/{VERSION}/") for link in links)
     assert page.headers["cache-control"] == "no-cache"
     assert (script.headers["cache-control"], again.status_code, again.headers["cache-control"]) == (
         LONG_CACHE, 304, LONG_CACHE)  # fmt: skip
