@@ -1,0 +1,26 @@
+{
+  "key": "strength",
+  "threshold": 5.0,
+  "tables": {
+    "claude-opus-5-5 4": {
+      "base_rate": 0.5667,
+      "bins": {
+        "no_cause": {
+          "runs": 12,
+          "right": 7,
+          "confidence": 0.5714
+        },
+        "strong": {
+          "runs": 9,
+          "right": 4,
+          "confidence": 0.4545
+        },
+        "weak": {
+          "runs": 9,
+          "right": 6,
+          "confidence": 0.6364
+        }
+      }
+    }
+  }
+}

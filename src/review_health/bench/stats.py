@@ -67,6 +67,12 @@ def product(first: Sequence[bool], second: Sequence[bool], seed: int = SEED) -> 
     return Product(share(first), share(second), *_middle(draws))
 
 
+def mean(values: Sequence[float], seed: int = SEED) -> tuple[float, float, float]:
+    """The mean, and the bounds of the middle 90% of the means of `DRAWS` resamples. Such as a Brier score."""
+    rng = Random(seed)
+    return (_mean(values), *_middle([_mean(rng.choices(values, k=len(values))) for _ in range(DRAWS)]))
+
+
 def _mean(values: Sequence[float]) -> float:
     return sum(values) / len(values)
 

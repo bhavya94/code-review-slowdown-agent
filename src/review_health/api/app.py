@@ -7,6 +7,7 @@ import httpx
 from fastapi import FastAPI
 
 from review_health.agent.anthropic_model import AnthropicModel
+from review_health.agent.confidence import ConfidenceTable
 from review_health.agent.model import ModelClient
 from review_health.agent.registry import Investigations
 from review_health.api import errors, finding_routes, investigation_routes, sync_routes
@@ -39,7 +40,8 @@ def create_app(
         app.state.findings = findings = FindingService(store, settings.detector)
         key = settings.anthropic_api_key
         real = AnthropicModel(key, settings.agent) if model is None and key else None
-        app.state.investigations = investigations = Investigations(store, findings, model or real, settings.agent)
+        investigations = Investigations(store, findings, model or real, settings.agent, ConfidenceTable.load())
+        app.state.investigations = investigations
         try:
             yield
         finally:

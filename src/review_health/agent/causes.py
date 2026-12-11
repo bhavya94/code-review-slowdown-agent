@@ -38,7 +38,7 @@ class Cause:
 
         `facts` holds every fact of the run: the groups that a cited fact is compared with.
         """
-        shown = [fact for fact in cited if self.is_about(fact) and self._shows(fact, facts)]
+        shown = [fact for fact in cited if self.is_about(fact) and self.shows(fact, facts)]
         if not shown:
             return f"no fact it cites shows: {self.expects}"
         if self.concentrated and not any(_usual_sibling(fact, facts) for fact in shown):
@@ -66,7 +66,8 @@ class Cause:
                 gaps.append(f"{fact.id} is {fact.status}, not usual or moved the other way")
         return "; ".join(gaps) or None
 
-    def _shows(self, fact: JudgedFact, facts: Mapping[str, Fact]) -> bool:
+    def shows(self, fact: JudgedFact, facts: Mapping[str, Fact]) -> bool:
+        """The fact moved the way the cause expects. It may still need a usual sibling to support the cause."""
         if self.direction is None:
             return fact.status == "too_few"
         moved = fact.status == "unusual" and fact.direction == self.direction

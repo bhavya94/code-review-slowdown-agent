@@ -7,6 +7,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import uuid4
 
+from review_health.agent.confidence import ConfidenceTable
 from review_health.agent.investigator import Investigator, Step
 from review_health.agent.meter import CostMeter
 from review_health.agent.model import ModelClient
@@ -29,10 +30,13 @@ class Investigations:
     """Starts an investigation as a task, or returns the stored one with the same identity.
 
     `model` is None when no model key is set; then each run saves the template report, under the model `none`.
+    `confidence` is the bench's table, or None when the bench has fitted none.
     """
 
-    def __init__(self, store: Store, findings: FindingService, model: ModelClient | None, rules: AgentRules) -> None:
+    def __init__(self, store: Store, findings: FindingService, model: ModelClient | None, rules: AgentRules,
+                 confidence: ConfidenceTable | None = None) -> None:  # fmt: skip
         self._store = store
+        self._confidence = confidence
         self._findings = findings
         self._model = model
         self._rules = rules
@@ -81,7 +85,7 @@ class Investigations:
             async def save(step: Step) -> None:
                 await self._store.upsert([_record(run.id, step)])
 
-            saved = await Investigator(self._model, tools, rules, meter, save).run(finding, period)
+            saved = await Investigator(self._model, tools, rules, meter, save, self._confidence).run(finding, period)
         except Exception:
             log.exception("investigation %s failed", run.id)
             await self._store.upsert([replace(run, status="failed", finished_at=_now())])
