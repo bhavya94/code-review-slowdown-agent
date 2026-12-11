@@ -33,7 +33,8 @@ names bots reviewing instead as the likely cause. `tests/test_demo.py` loads the
 through the API.
 
 The demo server has no model key, so the button saves a template report beside the stored one. The first line of
-each report says who wrote it: a model, or code from a template.
+each report says who wrote it: a model, or code from a template. The page opens the newest report that a model wrote,
+and a template only when the period has no model report.
 
 How long it takes: in a fresh clone, from the start of `make demo` to the first 200 from `/healthz`. Measured on
 2026-12-09 on a MacBook Pro with an M1 chip and 8 GB of memory:
@@ -415,6 +416,9 @@ Imports point down only. `tests/test_layers.py` parses every import and enforces
 ## Known limits
 
 - A bot account that GitHub types as a user counts as a person unless the TOML file lists it.
+- A sync sets the person-or-bot flag of each record when it saves it. A later sync reads only what changed since the
+  last one. So after a change to the TOML bot list, older records keep the old flag until a full sync: delete the
+  store, and sync again.
 - The test flag reads file paths, so a test that lives inside a source file is not seen. It reads at most 100 paths.
 - A pull request that still waits can raise a median later, after the period is reported.
 - A finding read while a sync runs can see one half-saved page. A pull request that turns into a draft drops out of the finding.

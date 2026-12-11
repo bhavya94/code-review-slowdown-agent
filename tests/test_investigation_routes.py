@@ -121,8 +121,9 @@ async def test_the_list_is_empty_before_a_run_and_holds_the_run_after(nine_weeks
 async def test_the_list_holds_only_the_period_newest_first(nine_weeks_db: Path) -> None:
     def run(run_id: str, period: str, model: str, hour: int) -> Investigation:
         synced, started = datetime(2026, 11, 20, tzinfo=UTC), datetime(2026, 11, 21, hour, tzinfo=UTC)
+        report = json.dumps({"report": {}, "run": {"kind": "template" if model == "none" else "model"}})
         return Investigation(run_id, "nordlys-labs/tide", period, synced, model, "3", "done", started,
-                             started + timedelta(seconds=31), 0.15, json.dumps({"report": {}}))  # fmt: skip
+                             started + timedelta(seconds=31), 0.15, report)  # fmt: skip
 
     store = await Store.open(nine_weeks_db)
     await store.upsert([run("5d0c1e7a9b2f4c3d8e6a1b0c9d8e7f6a", "2026-11-09..2026-11-16", "claude-opus-5-5", 11),
@@ -134,7 +135,7 @@ async def test_the_list_holds_only_the_period_newest_first(nine_weeks_db: Path) 
     assert [(item["id"][:4], item["model"]) for item in listed] == [("5d0c", "claude-opus-5-5"), ("0b8e", "none")]
     assert listed[1] == {"id": "0b8e2f4a6c1d3e5f7a9b0c2d4e6f8a1b", "status": "done", "model": "none",
                          "prompt_version": "3", "started_at": "2026-11-21T09:00:00Z",
-                         "finished_at": "2026-11-21T09:00:31Z", "cost_usd": 0.15,
+                         "finished_at": "2026-11-21T09:00:31Z", "cost_usd": 0.15, "report_kind": "template",
                          "link": "/v1/investigations/0b8e2f4a6c1d3e5f7a9b0c2d4e6f8a1b"}  # fmt: skip
 
 
