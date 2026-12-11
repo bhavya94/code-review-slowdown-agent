@@ -136,9 +136,9 @@ decided the shape of this repo. Finding an outlier outside of the usual distribu
 it's an overkill to be honest, so that part is plain statistics and the ingestion is a "pre-processing" step. Where
 an LLM adds value is how those outliers are explained, hence the agent and its evaluation are the core.
 
-The setup also follows what I have been building in the open with coding agents. `llm-judge-vs-expert-labels`
-measures how well an LLM judge reproduces an expert's labels, and here I graded 30 reports blind with the judge's own
-rubric, which is what led to version 2 of the judge. `reflection-agent-for-paper-qa` measures a reflection loop
-against one-shot answering, and the three-way test asks the same of the tool loop. The small pull requests (one
-concept each) come from `python-concurrency`, and the layout is the one I ask for in every project: an
-object-oriented approach and a clear modular division of where each logic lives.
+The setup follows that eval-driven approach. Every part that can be wrong has a test with a known answer before I
+trust it: planted slowdowns for the detector, planted causes for the agent, and broken reports for the judge. I also
+graded 30 reports blind with the judge's own rubric and we computed Cohen's kappa between my labels and the judge's,
+which is what led to version 2 of the judge. The codebase is in small pull requests (one concept each), and the
+layout is the one I ask for in every project: an object-oriented approach and a clear modular division of where each
+logic lives.
