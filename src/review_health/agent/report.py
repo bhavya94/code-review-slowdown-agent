@@ -29,15 +29,15 @@ class Check(BaseModel):
 
     cause: CauseId | Literal["none_of_these"]
     verdict: Verdict
-    reason: str = Field(description=f"One or two sentences. {NO_DIGITS}")
+    reason: str = Field(description=f"One to three sentences. {NO_DIGITS}")
     fact_ids: list[str] = Field(description="One or more fact IDs that the tools or the first message returned.")
 
 
 class Report(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    summary: str = Field(description=f"Two to four sentences on what is unusual. {NO_DIGITS}")
+    summary: str = Field(description=f"One to five sentences on what is unusual. {NO_DIGITS}")
     checks: list[Check]
     likely_cause: CauseId | Literal["none"] = Field(description="A cause with a supported check, or none.")
-    meaning: str = Field(description=f"One or two sentences on what it means for the team. {NO_DIGITS}")
+    meaning: str = Field(description=f"One to three sentences on what it means for the team. {NO_DIGITS}")
     actions: list[str] = Field(description=f"Zero to three short suggestions. {NO_DIGITS}")
