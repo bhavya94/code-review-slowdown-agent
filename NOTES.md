@@ -11,6 +11,17 @@ make demo                          # the page on a real snapshot and a stored re
 make test && make lint && make bench
 ```
 
+**You need** [uv](https://docs.astral.sh/uv/), and nothing else. uv fetches Python 3.12 when the machine has none.
+
+**Settings.** The service reads two settings from the environment. Both are optional.
+
+| Setting | What needs it | With no value |
+|---|---|---|
+| `GITHUB_TOKEN` | A sync of a repository that is not bundled. Use a fine-grained token with read access to public repositories, and nothing more. | The six bundled repositories still load. |
+| `ANTHROPIC_API_KEY` | A new report from the model. | The stored reports still show. A new report is a template, and it says so. |
+
+Put them in a `.env` file, which git ignores. Then start the service with `uv run --env-file .env review-health serve`.
+
 The README says what each command shows, and how to point the service at your own repository.
 
 ## 2. A tour of the architecture
