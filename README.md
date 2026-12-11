@@ -23,7 +23,7 @@ make demo        # then open the link that it prints
 ```
 astral-sh/uv: loaded 5187 pull requests, 8533 reviews and 2346 issues; 197056 bytes
 covered from 2025-12-09 15:35:17+00:00 to 2026-12-09 15:35:17+00:00; issues on GitHub: True
-astral-sh/uv 2026-11-10..2026-11-24: loaded investigation e3c07d0acf0045d597b7cc4d9abaf05f by claude-opus-5-5, prompt version 4, 8 steps, $0.136
+astral-sh/uv 2026-11-10..2026-11-24: loaded investigation 1ebc8a8b4d0246a79993b172dcec6ddd by claude-opus-5-5, prompt version 4, 8 steps, $0.136
 Open http://127.0.0.1:8000/?repo=astral-sh/uv&from=2026-11-10&to=2026-11-24
 ```
 
@@ -117,27 +117,27 @@ on the same path lists the period's runs, newest first:
 ```json
 [
   {"id": "3fdc89102e9f4463913e356be73440f0", "status": "done", "model": "none", "cost_usd": 0.0, "report_kind": "template"},
-  {"id": "e3c07d0acf0045d597b7cc4d9abaf05f", "status": "done", "model": "claude-opus-5-5", "prompt_version": "4",
-   "cost_usd": 0.136115, "report_kind": "model", "link": "/v1/investigations/e3c07d0acf0045d597b7cc4d9abaf05f"}
+  {"id": "1ebc8a8b4d0246a79993b172dcec6ddd", "status": "done", "model": "claude-opus-5-5", "prompt_version": "4",
+   "cost_usd": 0.136027, "report_kind": "model", "link": "/v1/investigations/1ebc8a8b4d0246a79993b172dcec6ddd"}
 ]
 ```
 
 The second run is the stored report that a model wrote. GET its link:
 
 ```sh
-curl http://127.0.0.1:8000/v1/investigations/e3c07d0acf0045d597b7cc4d9abaf05f
+curl http://127.0.0.1:8000/v1/investigations/1ebc8a8b4d0246a79993b172dcec6ddd
 ```
 
-The reply, with one of the 8 checks and one of the 20 evidence items:
+The reply, with one of the 8 checks and one of the 18 evidence items:
 
 ```json
 {
   "status": "done", "model": "claude-opus-5-5", "prompt_version": "4",
   "report": {
     "rendered": {
-      "summary": "The median wait for a first review from a person was 20.75 hours, against a usual 1.76 hours. Over the same period, bots wrote 84% of all reviews, against a usual 5%. ...",
+      "summary": "The median wait for a first review by a person was 20.75 hours, against a usual 1.76 hours. In the same period, bots wrote 84% of all reviews, against a usual 5%. ...",
       "checks": [{"cause": "bots_reviewed_instead", "verdict": "supported",
-                  "reason": "The bot share of reviews was 84%, unusual and up from a usual 5%. This rise goes together with the longer wait for a person's first review.",
+                  "reason": "Bots wrote 84% of reviews, far above the usual 5%. That goes with the longer wait for a person's first review.",
                   "fact_ids": ["bot_review_share/all:all/2026-11-10..2026-11-24", "..."]}],
       "likely_cause": "bots_reviewed_instead"
     },
@@ -147,7 +147,7 @@ The reply, with one of the 8 checks and one of the 20 evidence items:
     "evidence": [{"id": "median_first_review_wait_hours/all:all/2026-11-10..2026-11-24", "value": 20.7518, "unit": "hours", "n": 36,
                   "judgment": {"center": 1.7606, "score": 18.9913, "status": "unusual", "direction": "up"},
                   "step": 0, "tool": "first_message"}],
-    "run": {"kind": "model", "model_turns": 2, "read_tool_calls": 5, "submissions": 1, "cost_usd": 0.136115, "wall_seconds": 27.293}
+    "run": {"kind": "model", "model_turns": 2, "read_tool_calls": 5, "submissions": 1, "cost_usd": 0.136027, "wall_seconds": 29.129}
   },
   "steps": ["8 steps: 2 model turns, 5 tool calls and the report"],
   "transcript": ["one entry per step: what the model wrote, or what came back to it"]
@@ -594,7 +594,7 @@ made 70 GitHub calls for 129 rate points, and took 327 s. The median time from o
 
 **An investigation.** At prompt version 4, the median run of `claude-opus-5-5` on the held-out set takes 2 model turns,
 5 read calls and 25.9 s. It costs $0.124, and $0.241 at the 90th percentile. The demo's stored run cost $0.136 in
-27.3 s. The bench table above gives the same figures for the two cheaper models. They come from
+29.1 s. The bench table above gives the same figures for the two cheaper models. They come from
 `uv run review-health bench score --set held-out`.
 
 ## Use your own repository
@@ -619,7 +619,8 @@ start a sync too: `POST /v1/repos/{owner}/{repo}/sync`. The store is `data/revie
 To reset it, delete the file, and the next sync rebuilds it.
 
 With no token, the six bundled repositories still work: a sync of one loads its snapshot from `bench/snapshots/` and
-ends `done`. A second sync leaves it as it is. Any other repository needs the token. `GET /v1/setup` says whether a
+ends `done`. It also loads the repository's stored real run from `demo/`: one run of `claude-opus-5-5` on its first
+suggested period, with its transcript. A second sync leaves it as it is. Any other repository needs the token. `GET /v1/setup` says whether a
 token and a key are set, as `true` or `false` only, and lists the bundled repositories.
 
 `GET /v1/repos/{owner}/{repo}/suggestions` offers periods, so nobody types a date. It looks at every 14-day period
