@@ -2,9 +2,12 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import httpx
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from review_health.agent.anthropic_model import AnthropicModel
 from review_health.agent.confidence import ConfidenceTable
@@ -17,6 +20,11 @@ from review_health.github.client import GitHubClient
 from review_health.github.parse import PageParser
 from review_health.store.store import Store
 from review_health.sync.registry import SyncRegistry
+
+PAGE = Path(__file__).with_name("page")
+CSP = "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+"""The page's own policy: its script, style and data come from this origin only, and no inline script or style runs.
+`/docs` loads from a CDN, so the policy is on the page alone."""
 
 
 def create_app(
@@ -58,6 +66,12 @@ def create_app(
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/", include_in_schema=False)
+    async def page() -> FileResponse:
+        return FileResponse(PAGE / "index.html", headers={"Content-Security-Policy": CSP})
+
+    app.mount("/static", StaticFiles(directory=PAGE / "static"), name="static")
 
     app.include_router(sync_routes.router)
     app.include_router(finding_routes.router)
