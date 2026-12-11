@@ -1,7 +1,10 @@
+import ast
 from datetime import date
+from pathlib import Path
 
 import httpx
 
+from review_health.api import app as app_module
 from review_health.api.app import create_app
 from review_health.api.errors import ApiError
 
@@ -79,3 +82,10 @@ async def test_unexpected_error_hides_its_text() -> None:
     assert reply.status_code == 500
     assert reply.json()["error"]["code"] == "internal_error"
     assert TOKEN not in reply.text
+
+
+def test_no_function_in_the_app_module_is_over_60_lines() -> None:
+    tree = ast.parse(Path(app_module.__file__).read_text())
+    sizes = {node.name: node.end_lineno - node.lineno + 1 for node in ast.walk(tree)
+             if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.end_lineno}  # fmt: skip
+    assert {name: size for name, size in sizes.items() if size > 60} == {}
