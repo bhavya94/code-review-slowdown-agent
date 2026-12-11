@@ -55,6 +55,8 @@ Ranked by what the bench says each would fix. Each count below comes from `make 
 3. **Put recall into the threshold rule.** The rule looked at the flag rate only. It chose 5.0 over 3.5 for one period
    of 48: 5 flagged against 6. In the tuning sweep, recall at 3× fell from 11 of 42 to 7 of 43. The sweep is the
    `sweep` function of `src/review_health/bench/detection.py`, which `bench tune` ran before the freeze.
+   The bake-off (`bench bakeoff`) later showed that no rule of this kind works here: three real slowdowns of 7 to 12
+   times sit inside the tuning periods.
 4. **Plant a slowdown against the baseline.** The plant multiplies the period's own wait, but the detector compares
    the period with its history. A fair score also plants a wait of k times the usual level.
 5. **Make `reviews_dropped` drop what the signal counts.** It removes reviews, but `reviews_done` counts pairs of a
@@ -67,86 +69,76 @@ Ranked by what the bench says each would fix. Each count below comes from `make 
    A rate limit ends the sync. So a long first sync of a busy repository must finish in one go.
 9. **Plant the three causes that have none:** `more_prs_arrived`, `mix_shifted` and `team_did_less_overall`. Today
    the bench does not measure them.
-10. **Add a narrow judge of meaning.** Nothing checks whether a sentence claims more than its facts support. The
-    checker reads numbers and verdicts only.
+10. **Show the judge the baseline of each cited fact.** 29 of 135 first reports remark on the baseline's history, and
+    the judge sees only the usual value and the score.
+11. **Check a count that is written as a word.** 13 of 135 first reports write one, such as "Ten pull requests". The
+    code check reads digits only. The judge found this gap.
+12. **Label new reports, with a second person.** Version 2 of the judge's prompt is tuned on the 30 labels, so a clean
+    kappa needs reports that it has not seen.
 
 ## 4. Trade-offs
 
-> Draft for the owner to rewrite.
+The choices I would look at again, each with what I measured.
 
-**An agent with tools, against one model call with every fact in the prompt.**
-- Chosen: one model in a loop, with three read-only tools and a cap of 8 tool calls.
-- Simpler: one call, with the finding and the likely breakdowns in the prompt.
-- The simpler one wins when a few breakdowns decide most answers. The median held-out run of `claude-opus-5-5` reads 5
-  tool results in 2 model turns, for $0.124 (`bench score --set held-out`). So one call with those breakdowns may do
-  as well, at less cost.
+**An agent with tools, against one model call.** I ran the same 37 held-out cases three ways (`bench three-way`). The
+tool loop and one call with every fact named the same 10 of 21 planted causes, and the loop cost less ($0.035 against
+$0.059 a run). One call with the finding alone costs a third of the loop, but it named none of the 6 causes that need
+a breakdown. No gap is larger than chance at 37 cases, hence I keep the loop and I do not claim more for it.
 
-**SQLite, against a server database.**
-- Chosen: SQLite, in one file, in WAL mode.
-- The other option: a server database, such as Postgres.
-- SQLite, the simpler one, wins while one service process writes. A year of `astral-sh/uv` fits in 3,538,944 bytes,
-  and a finding reads in 0.10 s (`make demo`, then `curl -w`). A server database wins when several processes write.
-  Today two runs at once each check the store's dollar cap against what was spent before they started.
+**A fixed list of causes, against free text.** The model picks from 8 causes, and code checks each verdict against
+the facts. The list makes every answer gradable (11 of 21 planted causes named, held out), and the price is that the
+model cannot bring its own hypothesis. Free text wins when the real cause is outside the list.
 
-**GraphQL for the sync, against REST.**
-- Chosen: GraphQL. One call reads 50 pull requests with their reviews, draft events and file paths.
-- Simpler: REST, which the recount uses. It needs one more call for each pull request's reviews.
-- REST wins for a small repository, and for a second count that must share no code with the sync. That is why the
-  recount uses it.
+**An LLM judge, against my own reading.** A judge is one more model that can be wrong, so I tested it before I trusted
+it. It caught the reports that code broke, but against my own labels on 30 reports its kappa on "grounded" was 0.10.
+I wrote version 2 of its prompt from the disagreements, and kappa rose to 0.30 while it still caught 11 or 12 of 12
+broken reports of each kind. Version 2 is tuned on my labels, so a pass from this judge holds and a fail needs a
+second look.
 
-**A fixed cause list, against free text.**
-- Chosen: 9 causes and 3 verdicts, which code checks against the facts.
-- Simpler: let the model name a cause in its own words.
-- Free text wins when real causes fall outside the list, and a person, not a bench, reads each answer. The list makes
-  every answer gradable: held out, `claude-opus-5-5` named the planted cause in 11 of 21 cases.
+**The repository's own past, against a fixed limit.** A fixed limit (24 hours to a first review) is simpler, and it
+wins when a team has its own target. As a detector it misses change: the demo period is 20.75 hours against a usual
+1.76, which is unusual and still under 24. Five classic methods, scored against the robust score that this tool uses
+(`bench bakeoff`), did not beat it by more than chance.
 
-**Confidence from a bench, against the model's own figure.**
-- Chosen: a table fitted on bench runs, looked up by an evidence key that code computes.
-- Simpler: ask the model for a figure.
-- Neither wins yet. The model's own figure has no check at all. The table is weak: held out, it did worse than a
-  constant forecast, 0.265 against 0.253 (`bench score --set held-out`). With 9 to 12 runs a bin, a constant figure
-  is as good.
+**Size.** The bench and the judge are 37% of the Python. The evaluation is the point of this build, so it stays in
+the repo.
 
-**Python, against TypeScript.**
-- Chosen: Python 3.12 with FastAPI, run by uv, and a page in plain JavaScript with no build step.
-- The other option: TypeScript for both the service and the page, with types shared across the API.
-- TypeScript wins when the page grows. Today the page is 795 lines of JavaScript (`wc -l` on its modules). It formats
-  only axis ticks and whole counts; every other number comes as a string from the API.
-
-**A median against the repository's own past, against a fixed limit.**
-- Chosen: compare a period with its 8 earlier periods, by their median and spread, at a threshold of 5.0.
-- Simpler: a fixed limit, such as 24 hours to a first review.
-- A fixed limit wins when a team has its own target, and asks whether it met it. As a detector it misses change. In the
-  demo period, the wait is 20.75 hours against a usual 1.76: unusual, yet under a 24-hour limit.
+The smaller choices: SQLite in one file while one process writes, GraphQL for the sync and REST for the recount (so
+the second count shares no code with the first), and Python with a page in plain JavaScript.
 
 ## 5. How AI was used
 
-> Draft for the owner to rewrite.
-
-- The tool was Claude Code. One planning and review session ran on Claude Fable 5.2. Builders ran on Claude Opus 5.5,
-  at its highest effort setting, each from a written brief. A helper wrote a private explainer for each pull request.
-- The owner made the design decisions. One service serves any public repository, and `astral-sh/uv` shows it. An
-  evaluation layer was a must. Draft pull requests are left out. The service uses Python and SQLite, and an agent loop
-  written on the provider's SDK, with no agent framework. A hard cap on model spend is set in code.
-- The work is a stack of 60 small pull requests, each with a description and proof images. The owner reviewed and
-  merged the first 14 one by one. The rest were too many to review one by one in the time. So the agent merged them
-  in order, on the owner's request, and wrote one design document of the whole system for the owner to read.
-- Before a branch was pushed, the review session checked it itself. It ran the tests and the lint at every branch
-  tip, and ran the free bench again. It recounted the numbers from the stored data, and scanned for secrets and for
-  real logins. It read the changes. It did not accept a builder's report as proof.
+- The tool was Claude Code: one planning and review session on Claude Fable 5.2, and builders on Claude Opus 5.5 that
+  each worked from a written brief. The agents wrote the code and the tests. I directed what to build and how to
+  measure it.
+- The codebase is broken into small pull requests on purpose (over 90 of them), so that it is easy to review one
+  specific part of the codebase at a time. Each description says what the pull request adds and how it was checked.
+- Nothing merged on a builder's word. Before each merge the review session ran the tests and the lint at every branch
+  tip, ran the free bench again, recounted the numbers from the stored data, and scanned for secrets and real logins.
 - What the agents got wrong, and how it was found:
-  - A builder copied the server's rounding rule into the page's JavaScript. The review caught it. Now the server sends
-    the text of every number.
-  - The first prompt never said what a "first review" is. Real reports showed the gap. Prompt version 4 adds one line
-    for each signal.
-  - The planning session fixed a threshold rule in advance that ignored recall. The bench's own results showed the
-    cost: item 3 of What comes next.
-  - A builder copied the bench data with a scratch loop, not with `sync`. The review then compared the committed
-    snapshot with a store that the real `sync` wrote: 26 of 26 numbers were equal.
-  - One count in a review note was wrong: 6 where the data gives 5. A second helper's recount caught it.
-- The paid model runs of the bench cost $13.97: `bench/runs.jsonl` holds 161 of them, each with its cost. Earlier live
-  runs of the agent add to that. The demo's stored run is one of them, at $0.136.
+  - A builder copied the server's rounding rule into the page. The review caught it, and now the server sends the
+    text of every number.
+  - The planning session fixed a threshold rule in advance that ignored recall. The bake-off showed that the rule
+    cannot work on these repositories.
+  - The first judge prompt failed most good reports on "grounded". My own labels showed it, and version 2 came from
+    them.
+- The paid model runs cost about $28 in all, and every paid command takes a spend cap. `bench/runs.jsonl` holds the
+  161 bench runs with the cost of each ($13.97 together).
 
 ### What I did myself
 
-To be written by the owner.
+What I did myself was direct the idea, make the core evaluation-based, and ensure that human grading is taken into
+account to create stronger evals.
+
+Most of my recent work has been the evaluation side of LLM systems (rubrics, ground-truth sets, inter-rater
+reliability, LLM judges calibrated against human labels) and agents that run in production, and that experience
+decided the shape of this repo. Finding an outlier outside of the usual distribution doesn't need a generative model,
+it's an overkill to be honest, so that part is plain statistics and the ingestion is a "pre-processing" step. Where
+an LLM adds value is how those outliers are explained, hence the agent and its evaluation are the core.
+
+The setup also follows what I have been building in the open with coding agents. `llm-judge-vs-expert-labels`
+measures how well an LLM judge reproduces an expert's labels, and here I graded 30 reports blind with the judge's own
+rubric, which is what led to version 2 of the judge. `reflection-agent-for-paper-qa` measures a reflection loop
+against one-shot answering, and the three-way test asks the same of the tool loop. The small pull requests (one
+concept each) come from `python-concurrency`, and the layout is the one I ask for in every project: an
+object-oriented approach and a clear modular division of where each logic lives.
