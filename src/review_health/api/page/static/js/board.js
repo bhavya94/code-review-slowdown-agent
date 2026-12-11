@@ -11,10 +11,12 @@ import { GROUPS, causeName, countedItems, day, daysOf, longDay, periodLabel, sig
 const WAIT = "median_first_review_wait_hours";
 const CAVEAT = "On the bench this figure did no better than one fixed number.";
 let T = null, D = null; // the tiles, and the replies they show
-let onTab = () => {};
+let onTab = () => {}, onReady = () => {};
 
 /** `fn` decides what a click on a tab or a "→" link opens: main.js passes its own `tab`. */
 export const tabsWith = (fn) => { onTab = fn; };
+/** `fn` runs once a report is on screen, so the other tabs can be built from it. */
+export const readyWith = (fn) => { onReady = fn; };
 const later = (ms, fn) => S.timers.push(setTimeout(fn, RM ? 0 : ms));
 export const stop = () => { S.timers.forEach(clearTimeout); S.timers = []; };
 
@@ -197,7 +199,7 @@ function arrived(body) {
   const items = $$(".steps li", T.agent).length;
   T.agent.style.setProperty("--p", body.report ? 1 : items / (items + 1));
   if (!body.report) return;
-  $("#mode").textContent = modeText(body, true);
+  $("#mode").textContent = modeText(body, true); onReady();
   if (D.skipped || RM) return finish();
   status(checkedText()); later(500, () => fill(T.cause)); later(800, () => fill(T.todo)); later(1100, () => { fill(T.evals); finish(); });
 }
@@ -287,7 +289,7 @@ export async function run(choice, period) {
     if (found.live) return arrived(found.body); // the stage plays already
     D.run = found.body; D.live = false;
     $("#mode").textContent = modeText(D.run, false); $("#mode").hidden = false;
-    play();
+    play(); onReady();
   } catch (error) {
     if (mine !== S.run) return;
     fail(error instanceof Failed ? error.error : { code: "page_error", message: String(error) });
@@ -295,4 +297,4 @@ export async function run(choice, period) {
 }
 
 /** The replies of the result on screen, for the other tabs; null before they arrive. */
-export const shown = () => (D?.run ? D : null);
+export const shown = () => (D?.run?.report ? D : null);
