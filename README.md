@@ -504,9 +504,10 @@ A second view is optimistic, so it stays apart. It tunes each threshold on the h
 
 **What it means.** On the tuning repositories, no useful threshold meets the 5% limit. Three of their untouched periods
 hold real waits 7 to 12 times the usual level. The limit lets at most 2 of 48 be flagged, so each threshold sits high
-and misses almost every planted slowdown. Tuned on the held-out set, the z-score and the Tukey fence flag a few more
-slowdowns than the robust score. But each such difference is inside the 90% intervals, so this bake-off gives no reason
-to change the product. The held-out set was already used once, for the first results, so this is its second use.
+and misses almost every planted slowdown. Tuned on the held-out set, the z-score and the Tukey fence flag more slowdowns
+than the robust score. At 2×, they flag 12 and 13 of 38, against 6. But each such difference is inside the 90%
+intervals, so this bake-off alone is too weak to change the product. The held-out set was already used once, for the
+first results, so this is its second use.
 
 ### What is not measured
 

@@ -24,11 +24,13 @@ from review_health.bench.bakeoff import (
     z_score,
 )
 from review_health.bench.config import BenchConfig, Case
+from review_health.bench.history import History
 from review_health.cli import main
 from review_health.config import Settings
 from review_health.finding.detector import judge
 from review_health.signals.definitions import Reading
 from review_health.signals.periods import Period
+from review_health.store.store import Store
 
 RULES = Settings.load({}).detector  # floors: 10% of the center, and 1 hour
 REPO = "nordlys-labs/tide"
@@ -80,6 +82,18 @@ def test_the_rule_takes_the_most_planted_flags_within_the_false_flag_limit() -> 
     assert choose([math.inf, math.inf], [0.0] * 20, 1) == math.inf
     # A case that is not judged scores -inf and is never flagged.
     assert choose([-math.inf, 3.0], [0.0] * 20, 1) == 1.5
+
+
+async def test_a_sample_is_judged_only_where_the_product_judges(flat_weeks_db: Path) -> None:
+    history = History(await Store.open(flat_weeks_db), RULES)
+    week = Period(date(2026, 11, 9), date(2026, 11, 16))
+    try:
+        slower, _ = await history.planted(Case(REPO, week, "slowdown", {"k": 10.0}, 1))
+        shrunk, _ = await history.planted(Case(REPO, week, "sample_shrunk", {"keep": 6}, 1))
+    finally:
+        await history.close()
+    assert bakeoff.sample(week, slower, RULES) == Sample(50.0, FLAT, "hours")  # 24 waits of 40, 50 and 60 hours
+    assert bakeoff.sample(week, shrunk, RULES) is None  # 6 waits, fewer than the 10 a median needs: too few
 
 
 def test_the_wilson_interval() -> None:
