@@ -10,7 +10,7 @@ from review_health.agent.prompt import PROMPT_VERSION
 from review_health.api.app import create_app
 from review_health.bench import cases, evals, judge_scores, three_way, three_way_scores
 from review_health.bench.config import BenchConfig
-from review_health.bench.judge import JudgeSettings
+from review_health.bench.judge import LINES, JudgeSettings
 from review_health.bench.judge_runner import read_grades
 from review_health.bench.runner import latest, read_runs
 from review_health.bench.scores import scores
@@ -46,19 +46,18 @@ def test_the_committed_figures_match_the_stored_runs_and_the_baseline_that_make_
     assert {name: hits / n for name, (hits, n) in shares.items()} == {
         name: baseline[f"held-out/{name}"] for name in shares
     }
-    # The judge's part comes from the committed grades; no labels are stored yet.
+    # The judge's part comes from the committed grades, and from the committed labels of a person.
     model, grades = JudgeSettings.load().model, read_grades()
     first, second = judge_scores.graded(grades, model, 1), judge_scores.graded(grades, model, 2)
-    assert not judge_scores.LABELS.exists()
-    assert summary["judge"] == judge_scores.summary(model, first, second, None)
+    key = json.loads(judge_scores.KEY.read_text())
+    person = judge_scores.human(judge_scores.read_labels(judge_scores.LABELS, key), key, first)
+    assert summary["judge"] == judge_scores.summary(model, first, second, person)
     # The three-way part comes from the committed one-call runs and their grades, beside the stored ones.
     one_call, one_call_grades = read_runs(three_way.RUNS), read_grades(three_way.GRADES)
     assert summary["ablation"] == three_way_scores.summary(by_id, runs, one_call, grades, one_call_grades, model)
 
 
-async def test_the_reply_writes_every_figure_as_text_and_marks_what_is_missing_pending(
-    tmp_path: Path,
-) -> None:
+async def test_the_reply_writes_every_figure_as_text(tmp_path: Path) -> None:
     app = create_app(replace(Settings.load({}), database_path=tmp_path / "empty.db"))
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://service") as client:
@@ -71,7 +70,15 @@ async def test_the_reply_writes_every_figure_as_text_and_marks_what_is_missing_p
         ("finding_only", "37", "8 of 21", "15 of 16", "$0.013")]  # fmt: skip
     assert sonnet[0]["judge"]["calibrated"] == "28 of 37" and sonnet[2]["judge"]["calibrated"] == "35 of 37"
     assert body["ablation"]["reading"].startswith("With claude-sonnet-5-5 on 37 held-out cases, the loop named")
-    assert (body["judge"]["model"], body["judge"]["human"]) == ("claude-sonnet-5-5", {"status": "pending"})
+    assert body["judge"]["model"] == "claude-sonnet-5-5"
+    assert body["judge"]["human"]["grounded"] == {
+        "person": "25 of 30", "judge": "6 of 30", "same": "11 of 30", "kappa": "0.10 [0.02, 0.20]", "note": "",
+        "table": "person, judge: pass-pass 6, pass-fail 19, fail-pass 0, fail-fail 5"}  # fmt: skip
+    assert body["judge"]["human"]["clear"]["note"] == "fewer than 5 fails from a rater: kappa means little"
+    assert body["judge"]["human_reading"] == (
+        "Over the five lines, the judge passed 84 marks, and the person passed 82 of them too. "
+        "The judge failed 66 marks, and the person failed 12 of them."
+    )
     assert body["judge"]["catch"]["generic_actions"] == {"line": "actionable", "caught": "12 of 12",
                                                          "failed_unbroken": "2 of 12"}  # fmt: skip
     assert body["judge"]["self_agreement"]["reasoned"] == "31 of 40"
@@ -81,7 +88,9 @@ async def test_the_reply_writes_every_figure_as_text_and_marks_what_is_missing_p
     assert [row["model"] for row in body["agent"]] == ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
     assert body["runs"] == {"count": "161", "cost": "$13.97"}
     assert body["weak"] == ["The detector misses 20 of 38 planted slowdowns of 3 times.",
-                            "The confidence figure did no better than one fixed number."]  # fmt: skip
+                            "The confidence figure did no better than one fixed number.",
+                            "The judge is stricter than a person: it failed 66 marks, and the person failed 12 of "
+                            "them."]  # fmt: skip
 
 
 def test_with_no_file_there_is_nothing_to_show(tmp_path: Path) -> None:
@@ -92,3 +101,11 @@ def test_the_ablation_is_pending_only_while_no_one_call_run_is_stored() -> None:
     summary = evals.read()
     assert summary is not None and evals.shown(summary)["ablation"]["arms"]
     assert evals.shown(summary | {"ablation": None})["ablation"] == {"status": "pending"}
+
+
+def test_the_person_against_the_judge_is_pending_only_while_no_labels_are_stored() -> None:
+    summary = evals.read()
+    assert summary is not None and set(evals.shown(summary)["judge"]["human"]) == set(LINES)
+    without = summary | {"judge": summary["judge"] | {"human": None}}
+    assert evals.shown(without)["judge"]["human"] == {"status": "pending"}
+    assert len(evals.shown(without)["weak"]) == 2  # the judge's line needs the labels

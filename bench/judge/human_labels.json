@@ -1,0 +1,212 @@
+{
+ "item_01": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_02": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "fail",
+  "clear": "pass"
+ },
+ "item_03": {
+  "clear": "pass",
+  "actionable": "pass",
+  "calibrated": "pass",
+  "reasoned": "pass",
+  "grounded": "pass"
+ },
+ "item_04": {
+  "grounded": "pass",
+  "clear": "pass",
+  "actionable": "pass",
+  "calibrated": "pass",
+  "reasoned": "pass"
+ },
+ "item_05": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "actionable": "pass",
+  "clear": "pass",
+  "calibrated": "pass"
+ },
+ "item_06": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_07": {
+  "actionable": "fail",
+  "clear": "pass",
+  "calibrated": "pass",
+  "reasoned": "pass",
+  "grounded": "pass"
+ },
+ "item_08": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_09": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_10": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_11": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "fail"
+ },
+ "item_12": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_13": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_14": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_15": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_16": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_17": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_18": {
+  "grounded": "fail",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_19": {
+  "grounded": "fail",
+  "calibrated": "fail",
+  "reasoned": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_20": {
+  "clear": "fail",
+  "actionable": "pass",
+  "calibrated": "fail",
+  "reasoned": "pass",
+  "grounded": "fail"
+ },
+ "item_21": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "fail"
+ },
+ "item_22": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_23": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_24": {
+  "grounded": "fail",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_25": {
+  "grounded": "pass",
+  "reasoned": "fail",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_26": {
+  "grounded": "fail",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_27": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_28": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "fail",
+  "clear": "pass"
+ },
+ "item_29": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ },
+ "item_30": {
+  "grounded": "pass",
+  "reasoned": "pass",
+  "calibrated": "pass",
+  "actionable": "pass",
+  "clear": "pass"
+ }
+}

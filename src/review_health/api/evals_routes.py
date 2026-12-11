@@ -15,8 +15,8 @@ router = APIRouter()
 @router.get("/v1/evals", responses=documented(404))
 async def read_evals(request: Request) -> dict[str, Any]:
     """The detector's two shares, each model's row on the held-out set, the judge's figures and every stored run. Each
-    figure is the text the page shows. A part with no data yet, such as a person's labels for the judge, says `pending`,
-    and so does the ablation. The detector bake-off comes from its own file."""
+    figure is the text the page shows. A part with no data yet says `pending`. The detector bake-off comes from its
+    own file."""
     summary = request.app.state.evals
     if summary is None:
         raise ApiError(404, "not_measured", "No bench figures are stored. Run `review-health bench evals` first.")

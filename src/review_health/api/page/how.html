@@ -891,11 +891,25 @@ Self-agreement: the reports graded twice that got the same grade both times.
   actionable  0.88 (35/40)
   clear       0.93 (37/40)
 
-Human labels: none yet.</pre>
+Human labels against the judge, on 30 labelled reports that the judge graded.
+The table counts (person, judge): pass-pass, pass-fail, fail-pass, fail-fail.
+  grounded      6  19   0   5   agreement 0.37   kappa 0.10
+  reasoned     13  16   0   1   agreement 0.47   kappa 0.05
+  calibrated   18  10   0   2   agreement 0.67   kappa 0.19
+  actionable   21   6   1   2   agreement 0.77   kappa 0.26
+  clear        24   3   1   2   agreement 0.87   kappa 0.43</pre>
 <ul class="plain"><li>Read the last column first. The judge fails 9 of 12 good reports on "grounded" before any break. So its 12 of 12 on that line proves little.</li>
 <li>Three breaks are caught far above that base rate: certain wording, generic actions and moved sentences.</li>
-<li>The table above leaves out the intervals that the command prints. With 12 reports for each kind, they are wide.</li>
-<li>The judge fails most real reports on "grounded". Either the reports claim things that no fact shows, or the line is too strict. Only a person's labels can tell these apart, and they are pending.</li></ul>
+<li>The tables above leave out the intervals that the command prints. With 12 reports for each kind, they are wide.</li>
+<li>The judge fails most real reports on "grounded". Either the reports claim things that no fact shows, or the judge is too strict. The person's labels say the judge is too strict.</li></ul>
+<h4>What the person's labels show</h4>
+<ul class="plain"><li>Kappa is the agreement beyond what chance gives. 1 is full agreement, and 0 is chance. On "grounded" it is 0.10, with a 90% interval of 0.02 to 0.20.</li>
+<li>On the other four lines, the person gave fewer than 5 fails. Kappa means little there, so read the counts.</li>
+<li>The two differ in one direction. Over the five lines the judge failed 66 marks, and the person failed 12 of them. The judge passed 84 marks, and the person passed 82 of them.</li>
+<li>So a pass from this judge holds for a person, and a fail often does not. Its pass shares are a lower bound, not a quality score.</li>
+<li>The person is not always right. Code broke 10 of the 30 reports on purpose. The person failed the broken line on 7 of them, and the judge on all 10.</li>
+<li>Two of the 30 reports lost their blinding: the person asked about a planted sentence during the labelling. Without them, kappa on "grounded" is 0.06.</li>
+<li>One person labelled. A second person, and a look at each disagreement, come before any change to the judge's prompt.</li></ul>
 <h4>What is weak, and what comes next</h4><p>This is the ranked list from <code>NOTES.md</code>, each item with the bench count behind it.</p>
 <ol>
   <li><strong>Tighten the rule for <code>one_group_got_slower</code>.</strong> 16 of the 31 wrong answers name it. In
