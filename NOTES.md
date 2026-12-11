@@ -117,8 +117,9 @@ Ranked by what the bench says each would fix. Each count below comes from `make 
 - The owner made the design decisions. One service serves any public repository, and `astral-sh/uv` shows it. An
   evaluation layer was a must. Draft pull requests are left out. The service uses Python and SQLite, and an agent loop
   written on the provider's SDK, with no agent framework. A hard cap on model spend is set in code.
-- The work is a stack of 58 small pull requests, each with a description and proof images. The owner reviews and
-  merges each one.
+- The work is a stack of 60 small pull requests, each with a description and proof images. The owner reviewed and
+  merged the first 14 one by one. The rest were too many to review one by one in the time. So the agent merged them
+  in order, on the owner's request, and wrote one design document of the whole system for the owner to read.
 - Before a branch was pushed, the review session checked it itself. It ran the tests and the lint at every branch
   tip, and ran the free bench again. It recounted the numbers from the stored data, and scanned for secrets and for
   real logins. It read the changes. It did not accept a builder's report as proof.
