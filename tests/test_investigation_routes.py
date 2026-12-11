@@ -11,10 +11,11 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from fake_model import FakeModel, Turn
 
 from review_health.agent.checker import PLACEHOLDER
 from review_health.agent.confidence import calibrated
-from review_health.agent.model import FakeModel, ModelError, Turn
+from review_health.agent.model import ModelError
 from review_health.api.app import create_app
 from review_health.config import Settings
 from review_health.store.records import Investigation, TranscriptEntry

@@ -1,9 +1,10 @@
 """The fake model, the price table and the cost meter."""
 
 import pytest
+from fake_model import FakeModel, Turn
 
 from review_health.agent.meter import CapHit, CostMeter
-from review_health.agent.model import FakeModel, ModelError, Turn, Usage
+from review_health.agent.model import ModelError, Usage
 from review_health.agent.tools import SPECS
 from review_health.config import Price, Settings
 

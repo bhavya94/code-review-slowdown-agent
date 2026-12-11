@@ -80,3 +80,9 @@ def test_bundled_patterns_sort_real_paths() -> None:
     assert all(settings.test_path.search(path) for path in tests)
     assert all(settings.docs_path.search(path) for path in docs)
     assert not any(settings.test_path.search(path) or settings.docs_path.search(path) for path in neither)
+
+
+def test_the_fake_model_is_test_code_and_lives_under_tests() -> None:
+    defines = re.compile(r"^class (FakeModel|Turn)\b", re.MULTILINE)
+    assert [path for path in (ROOT / "src").rglob("*.py") if defines.search(path.read_text())] == []
+    assert (ROOT / "tests" / "fake_model.py").exists()

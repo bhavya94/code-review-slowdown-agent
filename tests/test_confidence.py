@@ -6,11 +6,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fake_model import FakeModel, Turn
 
 from review_health.agent.confidence import ConfidenceTable, strength, supported
 from review_health.agent.investigator import Investigator
 from review_health.agent.meter import CostMeter
-from review_health.agent.model import FakeModel, Turn
 from review_health.agent.report import Report
 from review_health.agent.tools import Ledger, Tools
 from review_health.bench.confidence import brier, facts_of, fit

@@ -9,8 +9,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fake_model import FakeModel, Turn
 
-from review_health.agent.model import FakeModel, Turn
 from review_health.agent.registry import Investigations
 from review_health.cli import main
 from review_health.config import Settings

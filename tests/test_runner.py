@@ -7,8 +7,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fake_model import FakeModel, Turn
 
-from review_health.agent.model import FakeModel, ModelError, Turn
+from review_health.agent.model import ModelError
 from review_health.bench.config import Case
 from review_health.bench.history import History
 from review_health.bench.runner import Runner, agreement, draw, read_runs

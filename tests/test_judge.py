@@ -3,8 +3,9 @@
 from typing import Any
 
 import pytest
+from fake_model import FakeModel, Turn
 
-from review_health.agent.model import FakeModel, ModelError, ModelReply, ToolCall, Turn, Usage
+from review_health.agent.model import ModelError, ModelReply, ToolCall, Usage
 from review_health.bench.config import BenchConfig
 from review_health.bench.judge import TOOL, Judge, JudgeSettings, judge_text, read, record, rubric, subject
 from review_health.bench.runner import read_runs
