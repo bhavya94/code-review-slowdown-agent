@@ -90,6 +90,17 @@ async def test_a_bad_name_gets_422_and_no_call(tmp_path: Path) -> None:
     assert github.requests == 0
 
 
+async def test_a_post_from_a_page_on_another_site_gets_403_and_starts_no_sync(tmp_path: Path) -> None:
+    github, path = FakeGitHub(), "/v1/repos/astral-sh/uv/sync"
+    async with service(tmp_path, github) as client:
+        foreign = [await client.post(path, headers={"Origin": origin}) for origin in ("https://example.org", "null")]
+        never = await client.get(path)
+        bare = await client.post(path)  # curl or a script sends no Origin
+        own = await client.post(path, headers={"Origin": "http://service"})  # the service's own page
+    assert [(reply.status_code, reply.json()["error"]["code"]) for reply in foreign] == [(403, "foreign_origin")] * 2
+    assert (never.status_code, bare.status_code, own.status_code) == (404, 202, 202)
+
+
 async def test_a_missing_token_gets_503_for_a_repository_that_is_not_bundled(tmp_path: Path) -> None:
     async with service(tmp_path, FakeGitHub(), token=False) as client:
         reply = await client.post("/v1/repos/pallets/flask/sync")

@@ -4,7 +4,7 @@ import math
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
 from review_health.api.errors import ApiError, documented
@@ -23,11 +23,24 @@ def repo_name(owner: str, repo: str) -> RepoName:
         raise ApiError(422, "invalid_repo_name", str(error)) from error
 
 
+def same_origin(request: Request) -> None:
+    """A 403 for a POST from a page on another site, so no page that the user opens can start a sync or a paid run.
+    The browser sets `Origin`, and a page cannot change it. A request with none, such as from curl, passes."""
+    origin = request.headers.get("origin")
+    if origin is not None and origin != f"{request.url.scheme}://{request.headers.get('host')}":
+        raise ApiError(403, "foreign_origin", "A page on another site may not start work here.")
+
+
 def state_body(state: SyncState) -> dict[str, Any]:
     return {name: to_text(value) if isinstance(value, datetime) else value for name, value in vars(state).items()}
 
 
-@router.post("/v1/repos/{owner}/{repo}/sync", status_code=202, responses=documented(422, 503))
+@router.post(
+    "/v1/repos/{owner}/{repo}/sync",
+    status_code=202,
+    dependencies=[Depends(same_origin)],
+    responses=documented(403, 422, 503),
+)
 async def start_sync(owner: str, repo: str, request: Request) -> JSONResponse:
     """Start a sync, or join the one that runs. The reply comes at once; the job runs in the background.
 

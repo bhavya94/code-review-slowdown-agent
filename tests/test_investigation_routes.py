@@ -114,6 +114,17 @@ async def test_an_interrupted_or_failed_run_starts_again_under_its_id(nine_weeks
     assert (again.status_code, done["id"], done["status"], done["report"]["run"]["kind"]) == (202, cut, "done", "model")
 
 
+async def test_a_post_from_a_page_on_another_site_gets_403_and_starts_no_run(nine_weeks_db: Path) -> None:
+    async with service(nine_weeks_db, None) as client:
+        foreign = await client.post(START, params=WEEK, headers={"Origin": "https://example.org"})
+        listed = (await client.get(START, params=WEEK)).json()
+        own = await client.post(START, params=WEEK, headers={"Origin": "http://service"})  # the service's own page
+        await finished(client, own.json()["id"])
+        bare = await client.post(START, params=WEEK)  # curl or a script sends no Origin
+    assert (foreign.status_code, foreign.json()["error"]["code"], listed) == (403, "foreign_origin", [])
+    assert (own.status_code, bare.status_code) == (202, 202)  # with no model key, the template starts again
+
+
 async def test_the_api_reference_names_each_field_of_the_investigation(nine_weeks_db: Path) -> None:
     async with service(nine_weeks_db, None) as client:
         done = await finished(client, (await client.post(START, params=WEEK)).json()["id"])
