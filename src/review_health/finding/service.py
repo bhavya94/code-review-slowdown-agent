@@ -7,6 +7,7 @@ from review_health.config import DetectorRules
 from review_health.finding.breakdown import breakdown
 from review_health.finding.detector import judge
 from review_health.finding.facts import Fact, JudgedFact, fact
+from review_health.finding.suggestions import Suggestion, candidates, fixed, suggest
 from review_health.signals.definitions import SIGNALS, Records, caveats, first_review, hours, opened_in
 from review_health.signals.periods import Period
 from review_health.store.records import to_text
@@ -113,20 +114,36 @@ class FindingService:
                                        pr.docs_only, pr.touches_tests))  # fmt: skip
         return rows
 
-    async def records(self, repo: str, first: Period, last: Period) -> tuple[Records, datetime]:
-        """The records from the start of `first` to the end of `last`, cut at `synced_through`."""
+    async def suggestions(self, repo: str) -> list[Suggestion]:
+        """Periods to offer: up to two whose wait is unusual, newest first, then the last 2 weeks and 30 days."""
+        covered_from, synced_through, _ = await self._finished(repo)
+        periods = candidates(covered_from, synced_through)
+        found: list[Suggestion] = []
+        if periods:
+            records, _ = await self.records(repo, periods[-1].baseline()[0], periods[0])
+            found = suggest(periods, records, self._rules)
+        taken = {entry.period for entry in found}
+        return found + [entry for entry in fixed(covered_from, synced_through) if entry.period not in taken]
+
+    async def _finished(self, repo: str) -> tuple[datetime, datetime, bool]:
+        """The finished sync's `covered_from`, `synced_through` and `has_issues`."""
         state = await self._store.read_sync_state(repo)
         if state is None or state.synced_through is None or state.covered_from is None:
             raise NotCovered(f"{repo} has no finished sync. POST to its sync path first.", None, None)
-        if state.covered_from > first.start_at or last.end_at > state.synced_through:
-            covered = f"from {to_text(state.covered_from)} to {to_text(state.synced_through)}"
+        return state.covered_from, state.synced_through, bool(state.has_issues)
+
+    async def records(self, repo: str, first: Period, last: Period) -> tuple[Records, datetime]:
+        """The records from the start of `first` to the end of `last`, cut at `synced_through`."""
+        covered_from, synced_through, has_issues = await self._finished(repo)
+        if covered_from > first.start_at or last.end_at > synced_through:
+            covered = f"from {to_text(covered_from)} to {to_text(synced_through)}"
             message = f"The store covers {repo} {covered}; the request "
-            raise NotCovered(message + f"needs {first.start} to {last.end}.", state.covered_from, state.synced_through)
+            raise NotCovered(message + f"needs {first.start} to {last.end}.", covered_from, synced_through)
         prs = await self._store.read_pull_requests(repo, first.start_at, last.end_at)
         earliest = min([first.start_at, *(pr.created_at for pr in prs)])
-        reviews = await self._store.read_reviews(repo, earliest, state.synced_through + ONE_SECOND)
+        reviews = await self._store.read_reviews(repo, earliest, synced_through + ONE_SECOND)
         # A review in the range may be on a pull request closed before the range: read those too.
         in_range = {review.pr_number for review in reviews if first.start_at <= review.submitted_at < last.end_at}
         prs += await self._store.read_pull_requests_numbered(repo, in_range - {pr.number for pr in prs})
         issues = await self._store.read_issues(repo, first.start_at, last.end_at)
-        return Records.cut(prs, reviews, issues, state.synced_through, bool(state.has_issues)), state.synced_through
+        return Records.cut(prs, reviews, issues, synced_through, has_issues), synced_through

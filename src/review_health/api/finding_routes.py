@@ -14,6 +14,7 @@ from review_health.agent.tools import judged_signal
 from review_health.api.errors import ApiError
 from review_health.api.sync_routes import repo_name
 from review_health.finding.service import Finding, NotCovered, PullRequestRow
+from review_health.finding.suggestions import Suggestion
 from review_health.signals.periods import Period
 from review_health.store.records import to_text
 
@@ -59,6 +60,21 @@ async def pull_requests(owner: str, repo: str, start: From, end: To, request: Re
     except NotCovered as gap:
         raise not_covered(gap) from gap
     return [asdict(row) | {"shown": _shown_row(row)} for row in rows]
+
+
+@router.get("/v1/repos/{owner}/{repo}/suggestions")
+async def suggestions(owner: str, repo: str, request: Request) -> dict[str, Any]:
+    """Periods to offer, so nobody types a date. Up to two 14-day periods whose wait for a first review is unusual,
+    newest first, with `suggested: true` and the reason in words. Then the last 2 weeks and the last 30 days to the
+    sync, each when the store covers its baseline. `to` is the day after the period ends, as everywhere."""
+    name = repo_name(owner, repo)
+    try:
+        found: list[Suggestion] = await request.app.state.findings.suggestions(str(name))
+    except NotCovered as gap:
+        raise not_covered(gap) from gap
+    periods = [{"from": entry.period.start.isoformat(), "to": entry.period.end.isoformat(), "label": entry.label,
+                "why": entry.why, "suggested": entry.suggested} for entry in found]  # fmt: skip
+    return {"repo": str(name), "periods": periods}
 
 
 def _shown_row(row: PullRequestRow) -> dict[str, str]:

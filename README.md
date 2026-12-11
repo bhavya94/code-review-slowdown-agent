@@ -617,6 +617,11 @@ With no token, the six bundled repositories still work: a sync of one loads its 
 ends `done`. A second sync leaves it as it is. Any other repository needs the token. `GET /v1/setup` says whether a
 token and a key are set, as `true` or `false` only, and lists the bundled repositories.
 
+`GET /v1/repos/{owner}/{repo}/suggestions` offers periods, so nobody types a date. It looks at every 14-day period
+that the store covers with its baseline, one day apart. Newest first, it suggests up to two whose wait for a first
+review is unusual, no two overlapping, each with the reason in words. Then it offers the last 2 weeks and the last 30
+days to the sync, each when the store covers its baseline.
+
 The investigation POST replies 202 for a new run. It replies 200 with the stored investigation when the same one
 exists: the same repository, period, sync, model and prompt version. A failed or interrupted run starts again. With
 no key, the run saves the template report under the model `none`, and costs nothing.
