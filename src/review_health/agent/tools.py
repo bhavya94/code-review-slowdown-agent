@@ -5,7 +5,7 @@ as an error result, never as an exception.
 """
 
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
@@ -104,18 +104,25 @@ def judged_signal(entry: SignalFinding) -> JudgedFact:
 
 
 class Tools:
-    """The tools of one run: one repository and one period, read through the finding service."""
+    """The tools of one run: one repository and one period, read through the finding service.
 
-    def __init__(self, findings: FindingService, finding: Finding, period: Period, ledger: Ledger) -> None:
+    `specs` are the tools offered to the model, and the only ones a call may name. The product offers all four; the
+    bench's one-call arms offer `submit_report` alone.
+    """
+
+    def __init__(self, findings: FindingService, finding: Finding, period: Period, ledger: Ledger,
+                 specs: Sequence[ToolSpec] = SPECS) -> None:  # fmt: skip
         self._findings = findings
         self._finding = finding
         self._period = period
         self.ledger = ledger
+        self.specs = tuple(specs)
+        self._by_name = {spec.name: spec for spec in self.specs}
 
     async def call(self, name: str, raw: dict[str, Any], step: int) -> ToolResult:
-        spec = BY_NAME.get(name)
+        spec = self._by_name.get(name)
         if spec is None:
-            return ToolResult(error=f"There is no tool {name!r}. The tools are {', '.join(BY_NAME)}.")
+            return ToolResult(error=f"There is no tool {name!r}. The tools are {', '.join(self._by_name)}.")
         try:
             args = spec.input_model.model_validate(raw)
         except ValidationError as invalid:

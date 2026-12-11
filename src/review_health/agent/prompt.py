@@ -22,11 +22,15 @@ def first_message(finding: Finding, facts: list[Fact]) -> str:
     lines = [f"Repository: {finding.repo}",
              f"Period: {finding.period}. The baseline is the 8 periods of the same length before it.", "",
              "The finding, one fact per line: ID | value | unit | n | center | score | status | direction"]  # fmt: skip
-    for fact in facts:
-        cells = [fact.id, fact.value, fact.unit, fact.n]
-        if isinstance(fact, JudgedFact):
-            cells += [fact.center, fact.score, fact.status, fact.direction]
-        lines.append(" | ".join("-" if cell is None else str(cell) for cell in cells))
+    lines += [fact_line(fact) for fact in facts]
     lines += ["", "The last two lines are caveats: pull requests that still wait for a first review, and that are "
               "still open. Investigate why the period is unusual, then call submit_report."]  # fmt: skip
     return "\n".join(lines)
+
+
+def fact_line(fact: Fact) -> str:
+    """`ID | value | unit | n`, then `center | score | status | direction` for a judged fact. A dash for a None."""
+    cells = [fact.id, fact.value, fact.unit, fact.n]
+    if isinstance(fact, JudgedFact):
+        cells += [fact.center, fact.score, fact.status, fact.direction]
+    return " | ".join("-" if cell is None else str(cell) for cell in cells)
