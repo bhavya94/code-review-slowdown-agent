@@ -502,6 +502,20 @@ Four checks compare the service's numbers with a second count.
    uv run --env-file .env review-health recount astral-sh/uv 2026-11-10 2026-11-24
    ```
 
+   On 2026-12-10, on a store that `sync` had just written, all six signals matched. The recount took 51 s:
+
+   ```
+   astral-sh/uv 2026-11-10..2026-11-24: the service against a REST recount, ignoring events after 2026-12-10 23:46:13+00:00
+   signal                             service   recount  result
+   prs_opened                              81        81  match
+   prs_merged                              58        58  match
+   median_first_review_wait_hours       20.75     20.75  match
+   reviews_done                            57        57  match
+   issues_opened                           30        30  match
+   issues_closed                           21        21  match
+   378 REST calls
+   ```
+
    The six signals are pull requests opened and merged, the median wait for a first review, reviews done, and issues
    opened and closed. `tests/test_recount.py` runs the same counts on recorded REST pages, with no network:
 
@@ -570,7 +584,8 @@ proves it.
 **A sync.** One GraphQL call reads 50 pull requests, with up to 100 reviews each. A pull request with more reviews gets
 one more call for each further 100. One call reads 100 issues. A first sync reaches back 150 days, and a later one
 reads only what changed since the last sync, less five minutes. `sync` prints its count of calls, its rate points and
-its seconds. This README has no measured sync time yet.
+its seconds. On 2026-12-10, a first sync of `astral-sh/uv` saved 2,935 pull requests, 4,867 reviews and 805 issues. It
+made 70 GitHub calls for 129 rate points, and took 327 s. The median time from one call to the next was 5.1 s.
 
 **An investigation.** At prompt version 4, the median run of `claude-opus-5-5` on the held-out set takes 2 model turns,
 5 read calls and 25.9 s. It costs $0.124, and $0.241 at the 90th percentile. The demo's stored run cost $0.136 in
