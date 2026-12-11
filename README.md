@@ -6,11 +6,11 @@ for that), an agent explains it, and code checks every number in the explanation
 evaluation harness measures how often all of this is right, and I report those numbers as they are, including the
 weak ones.
 
-![The result on astral-sh/uv, 2026-11-10 to 2026-11-24. The median wait for a first review is 20.75 hours, against a usual 1.76 hours. The likely cause: bots reviewed instead.](docs/page.png)
+![A 28-second tour of the page: the result on astral-sh/uv, the agent's trace, the evals and the diagram of how it works.](docs/tour.gif)
 
-You can try the page without installing anything:
-[a read-only copy of it](https://claude.ai/artifact/ESLp9QR5Lft5wb9dYHZiWz) replays stored results for six
-repositories (nothing runs live there).
+This is a 28-second tour of the page (a sharper copy is [docs/tour.mp4](docs/tour.mp4)). You can also try the page
+without installing anything: [a read-only copy of it](https://claude.ai/artifact/ESLp9QR5Lft5wb9dYHZiWz) replays
+stored results for six repositories (nothing runs live there).
 
 `NOTES.md` has a short tour for a reviewer, what I would do next and the trade-offs.
 
@@ -67,6 +67,8 @@ report says so. `/docs` describes every route.
 The page at `/` does the same in a browser: one field for the repository, suggested periods, and a result with three
 tabs (Insights, Agent trace and Evals). `/how` is a diagram of the whole system, and each part of it opens the detail
 behind it.
+
+![The result on astral-sh/uv, 2026-11-10 to 2026-11-24. The median wait for a first review is 20.75 hours, against a usual 1.76 hours. The likely cause: bots reviewed instead.](docs/page.png)
 
 ## How it works
 
