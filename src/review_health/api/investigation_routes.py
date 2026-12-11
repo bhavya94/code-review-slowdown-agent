@@ -1,0 +1,52 @@
+"""The two investigation routes: start an investigation, and read one. No reply holds a login."""
+
+import json
+from datetime import datetime
+from typing import Any
+
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
+
+from review_health.api.errors import ApiError
+from review_health.api.finding_routes import From, To, not_covered, period_of
+from review_health.api.sync_routes import repo_name
+from review_health.finding.service import NotCovered
+from review_health.store.records import Investigation, StepRecord, to_text
+
+router = APIRouter()
+
+
+@router.post("/v1/repos/{owner}/{repo}/review-health/investigations")
+async def start_investigation(owner: str, repo: str, start: From, end: To, request: Request) -> JSONResponse:
+    """202 for a new run, which goes on in the background. 200 with the stored investigation when one exists."""
+    name, period = repo_name(owner, repo), period_of(start, end)
+    try:
+        run, started = await request.app.state.investigations.start(str(name), period)
+    except NotCovered as gap:
+        raise not_covered(gap) from gap
+    if started:
+        return JSONResponse({"id": run.id, "status": run.status, "link": f"/v1/investigations/{run.id}"}, 202)
+    return JSONResponse(await _body(request, run))
+
+
+@router.get("/v1/investigations/{investigation_id}")
+async def read_investigation(investigation_id: str, request: Request) -> dict[str, Any]:
+    """The status, the steps, and the report once the run is done."""
+    run = await request.app.state.store.read_investigation(investigation_id)
+    if run is None:
+        raise ApiError(404, "not_found", f"No investigation has the ID {investigation_id!r}.")
+    return await _body(request, run)
+
+
+async def _body(request: Request, run: Investigation) -> dict[str, Any]:
+    steps: list[StepRecord] = await request.app.state.store.read_steps(run.id)
+    body = {name: to_text(value) if isinstance(value, datetime) else value for name, value in vars(run).items()}
+    body["report"] = json.loads(run.report) if run.report else None
+    body["steps"] = [_step(step) for step in steps]
+    return body
+
+
+def _step(step: StepRecord) -> dict[str, Any]:
+    body = vars(step) | {"input": json.loads(step.input) if step.input else None, "fact_ids": json.loads(step.fact_ids)}
+    del body["investigation_id"]
+    return body
