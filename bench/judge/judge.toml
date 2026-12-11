@@ -1,0 +1,9 @@
+# The judge: the model that grades each stored report on rubric.toml. Its price is the model's row in
+# config/review_health.toml.
+
+# The reports were written by claude-opus-5-5, claude-sonnet-5-5 and claude-haiku-5-5. A judge should not grade its
+# own writer where that can be avoided: this one grades the Opus and Haiku reports, and the 37 Sonnet ones too.
+model = "claude-sonnet-5-5"
+effort = "medium"  # adaptive thinking always runs on this model; effort sets how deep
+max_tokens = 16000  # of one reply, thinking included: at 8000, 2 of the first 9 replies hit the cap mid-thought
+max_seconds = 120

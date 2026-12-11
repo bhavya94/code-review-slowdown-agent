@@ -1,0 +1,27 @@
+# The judge's rubric, fixed by the owner: five lines, each pass or fail, with one sentence of reason that quotes the
+# report. Change no word without the owner, and raise the judge's prompt version with any change.
+
+[[lines]]
+name = "grounded"
+passes = "Every claim in the summary and the meaning rests on a cited fact, and none goes past what that fact says."
+fails = "A claim has no cited fact behind it, or says more than the fact does."
+
+[[lines]]
+name = "reasoned"
+passes = "The likely cause is argued from the evidence: the text links the cause to the change with facts. When no cause is named, the text says why none is supported."
+fails = "The cause is only stated, or the argument contradicts a cited fact."
+
+[[lines]]
+name = "calibrated"
+passes = 'The wording claims no more certainty than the evidence gives ("goes together with", "likely"), and names a material doubt, such as a small sample or a cause that is still possible.'
+fails = "It states a cause as certain, or hides a material doubt that the evidence shows."
+
+[[lines]]
+name = "actionable"
+passes = "Each action follows from the finding and is specific enough to do."
+fails = "An action does not follow from the cited facts, or is generic advice."
+
+[[lines]]
+name = "clear"
+passes = "The first two sentences say what changed and by how much, in plain words, with no contradiction."
+fails = "The reader must hunt for what changed, or two statements contradict each other."
