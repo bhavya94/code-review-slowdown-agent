@@ -19,9 +19,10 @@ SET = "held-out"  # repositories that no tuned value saw
 SLOWDOWN = 3.0  # the planted slowdown whose recall the page shows
 
 
-def summary(found: Measured, runs: list[dict[str, Any]]) -> dict[str, Any]:
+def summary(found: Measured, runs: list[dict[str, Any]], judge: dict[str, Any] | None = None) -> dict[str, Any]:
     """The counts behind each figure: the detector's two shares, each model's row at the current prompt version, and
-    every stored run. `runs` is every line of `bench/runs.jsonl`."""
+    every stored run. `runs` is every line of `bench/runs.jsonl`. `judge` is the judge's counts, from
+    `judge_scores.summary`, or None while no grade is stored."""
     agent = []
     for name, scores in found.layer3.items():
         model, version = name.split(" ")
@@ -32,7 +33,8 @@ def summary(found: Measured, runs: list[dict[str, Any]]) -> dict[str, Any]:
                           "median_seconds": round(scores.spent["wall_seconds"][0], 3)})  # fmt: skip
     detector = {"flagged": _counts(found.layer1.recall[SLOWDOWN]), "false_flags": _counts(found.layer1.flag_rate)}
     total = {"count": len(runs), "cost_usd": round(sum(run["run"]["cost_usd"] for run in runs), 6)}
-    return {"set": SET, "prompt_version": PROMPT_VERSION, "detector": detector, "agent": agent, "runs": total}
+    return {"set": SET, "prompt_version": PROMPT_VERSION, "detector": detector, "agent": agent, "runs": total,
+            "judge": judge}  # fmt: skip
 
 
 def write(summary: dict[str, Any], path: Path = EVALS) -> None:
@@ -45,9 +47,10 @@ def read(path: Path = EVALS) -> dict[str, Any] | None:
 
 
 def shown(summary: dict[str, Any]) -> dict[str, Any]:
-    """The reply: each figure as the text the page shows, such as `18 of 38`. The judge and the ablation are to come.
-    `weak` says what is weak in plain words: the detector's misses come from the same counts, and the confidence line
-    is the held-out finding of NOTES.md, where its Brier score is no better than a constant forecast's."""
+    """The reply: each figure as the text the page shows, such as `18 of 38`. The ablation is to come; so is any part
+    of the judge's figures that has no data yet. `weak` says what is weak in plain words: the detector's misses come
+    from the same counts, and the confidence line is the held-out finding of NOTES.md, where its Brier score is no
+    better than a constant forecast's."""
     detector = summary["detector"]
     hits, n = detector["flagged"]
     return {
@@ -59,11 +62,42 @@ def shown(summary: dict[str, Any]) -> dict[str, Any]:
                    "first_try": _of(row["first_try"]), "cost": f"${row['median_cost_usd']:.3f}",
                    "seconds": f"{row['median_seconds']:.1f} s"} for row in summary["agent"]],
         "runs": {"count": str(summary["runs"]["count"]), "cost": f"${summary['runs']['cost_usd']:.2f}"},
-        "judge": {"status": "pending"},
+        "judge": _judge(summary.get("judge")),
         "ablation": {"status": "pending"},
         "weak": [f"The detector misses {n - hits} of {n} planted slowdowns of {SLOWDOWN:g} times.",
                  "The confidence figure did no better than one fixed number."],
     }  # fmt: skip
+
+
+def _judge(judge: dict[str, Any] | None) -> dict[str, Any]:
+    """The judge's figures as text. Its grades are of every stored first report, not only the held-out set's."""
+    if judge is None:
+        return {"status": "pending"}
+    again, people = judge["self_agreement"], judge["human"]
+    pending = {"status": "pending"}
+    return {
+        "model": judge["model"],
+        "prompt_version": judge["prompt_version"],
+        "note": "a fixed rubric of five lines, on every stored first report of both sets, and on 60 reports broken "
+                "on purpose",
+        "catch": {kind: {"line": row["line"], "caught": _of(row["caught"]), "failed_unbroken": _of(row["before"])}
+                  for kind, row in judge["catch"].items()},
+        "pass": {model: {line: _of(counts) for line, counts in lines.items()}
+                 for model, lines in judge["pass"].items()},
+        "self_agreement": {line: _of(counts) for line, counts in again.items()} if any(n for _, n in again.values())
+        else pending,
+        "human": {line: _human(row) for line, row in people.items()} if people is not None else pending,
+    }  # fmt: skip
+
+
+def _human(row: dict[str, Any]) -> dict[str, str]:
+    """One line, a person against the judge, as text."""
+    table = "person, judge: pass-pass {}, pass-fail {}, fail-pass {}, fail-fail {}".format(*row["table"])
+    kappa = "-" if row["kappa"] is None else f"{row['kappa']:.2f}"
+    if row["low"] is not None:
+        kappa += f" [{row['low']:.2f}, {row['high']:.2f}]"
+    return {"table": table, "kappa": kappa, "note": "fewer than 5 fails from a rater: kappa means little" if row["few"]
+            else ""}  # fmt: skip
 
 
 def _counts(value: Share) -> list[int]:

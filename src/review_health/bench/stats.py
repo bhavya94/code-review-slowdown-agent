@@ -1,6 +1,6 @@
 """A share with its count, and a 90% interval from a seeded bootstrap over cases. Standard library only."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from random import Random
 
@@ -71,6 +71,15 @@ def mean(values: Sequence[float], seed: int = SEED) -> tuple[float, float, float
     """The mean, and the bounds of the middle 90% of the means of `DRAWS` resamples. Such as a Brier score."""
     rng = Random(seed)
     return (_mean(values), *_middle([_mean(rng.choices(values, k=len(values))) for _ in range(DRAWS)]))
+
+
+def interval[T](items: Sequence[T], statistic: Callable[[Sequence[T]], float | None],
+                seed: int = SEED) -> tuple[float, float] | None:  # fmt: skip
+    """The bounds of the middle 90% of the statistic over `DRAWS` resamples of the items, such as Cohen's kappa over
+    labelled reports. A resample where the statistic is not defined is left out; None when every one is."""
+    rng = Random(seed)
+    draws = [value for _ in range(DRAWS) if (value := statistic(rng.choices(items, k=len(items)))) is not None]
+    return _middle(draws) if draws else None
 
 
 def _mean(values: Sequence[float]) -> float:

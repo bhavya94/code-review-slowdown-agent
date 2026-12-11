@@ -106,11 +106,16 @@ def judge_text(rendered: Mapping[str, Any], evidence: Sequence[Mapping[str, Any]
              "Checks:", *(checks or ["- none"]), "", f"Meaning: {rendered['meaning']}", "", "Actions:",
              *([f"- {action}" for action in rendered["actions"]] or ["- none"]), "", "# The cited evidence", "",
              "ID | value | usual | score | status | count"]  # fmt: skip
-    for item in evidence:
-        shown, status = shown_in_evidence(item), item["judgment"]["status"] if item["judgment"] else "-"
-        cells = [item["id"], shown["fact"], shown.get("center", "-"), shown.get("score", "-"), status, shown["n"]]
-        lines.append(" | ".join(cells))
+    lines += [" | ".join(evidence_row(item).values()) for item in evidence]
     return "\n".join(lines)
+
+
+def evidence_row(item: Mapping[str, Any]) -> dict[str, str]:
+    """One cited fact as the judge reads it: ID, value, usual, score, status and count. A dash where it has none."""
+    shown = shown_in_evidence(item)
+    return {"id": item["id"], "value": shown["fact"], "usual": shown.get("center", "-"),
+            "score": shown.get("score", "-"), "status": item["judgment"]["status"] if item["judgment"] else "-",
+            "count": shown["n"]}  # fmt: skip
 
 
 def quotes(reason: str) -> list[str]:
