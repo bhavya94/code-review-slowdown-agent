@@ -28,8 +28,8 @@ from review_health.sync.registry import SyncRegistry
 
 PAGE = Path(__file__).with_name("page")
 CSP = "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-"""The page's own policy: its script, style and data come from this origin only, and no inline script or style runs.
-`/docs` loads from a CDN, so the policy is on the page alone."""
+"""The pages' own policy: their script, style and data come from this origin only, and no inline script or style runs.
+`/docs` loads from a CDN, so the policy is on the two pages alone."""
 LONG_CACHE = "public, max-age=31536000, immutable"
 
 
@@ -94,13 +94,19 @@ def create_app(
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
-    # The version is worked out once, at start-up. The page names it in each static link and is always checked again.
+    # The version is worked out once, at start-up. Each page names it in each static link and is always checked again.
     version = static_version(PAGE / "static")
-    html = (PAGE / "index.html").read_text().replace('"/static/', f'"/static/{version}/')
+    pages = {name: (PAGE / name).read_text().replace('"/static/', f'"/static/{version}/')
+             for name in ("index.html", "how.html")}  # fmt: skip
 
     @app.get("/", include_in_schema=False)
     async def page() -> HTMLResponse:
-        return HTMLResponse(html, headers={"Content-Security-Policy": CSP, "Cache-Control": "no-cache"})
+        return HTMLResponse(pages["index.html"], headers={"Content-Security-Policy": CSP, "Cache-Control": "no-cache"})
+
+    @app.get("/how", include_in_schema=False)
+    async def how() -> HTMLResponse:
+        """How this works: the diagram page, with the same policy and the same versioned static files."""
+        return HTMLResponse(pages["how.html"], headers={"Content-Security-Policy": CSP, "Cache-Control": "no-cache"})
 
     app.mount(f"/static/{version}", VersionedFiles(directory=PAGE / "static"), name="static")
 

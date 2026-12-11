@@ -1,4 +1,5 @@
-"""The page: served at / with its own content security policy, and built so that no API text is parsed as markup."""
+"""The pages: / and /how, each served with its own content security policy, and built so that no API text is parsed as
+markup."""
 
 import re
 from collections.abc import AsyncIterator
@@ -21,6 +22,7 @@ UNSAFE = re.compile(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write")
 STYLE_ATTRIBUTE = re.compile(r"""setAttribute\(\s*["']style|\.style\s*=[^=]|cssText|\bstyle:""")
 URL = re.compile(r"\bhttps?://[^\s\"'`)<>]*")
 VERSION = static_version(PAGE / "static")
+HTML = [PAGE / "index.html", PAGE / "how.html"]
 ALLOWED = {"http://www.w3.org/2000/svg"}  # the SVG namespace name: no request goes to it
 
 
@@ -39,10 +41,13 @@ def mime(reply: httpx.Response) -> str:
 async def test_the_page_comes_with_its_policy_and_the_docs_stay_as_they_were(tmp_path: Path) -> None:
     async with service(tmp_path / "empty.db") as client:
         page, docs, health = await client.get("/"), await client.get("/docs"), await client.get("/healthz")
-    assert (page.status_code, mime(page)) == (200, "text/html")
+        how = await client.get("/how")
     policy = "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-    assert page.headers["content-security-policy"] == policy
+    for reply in (page, how):
+        assert (reply.status_code, mime(reply), reply.headers["content-security-policy"]) == (200, "text/html", policy)
+        assert reply.headers["cache-control"] == "no-cache"
     assert f'<script type="module" src="/static/{VERSION}/js/main.js"></script>' in page.text
+    assert f'<script type="module" src="/static/{VERSION}/js/how.js"></script>' in how.text
     assert (docs.status_code, health.json()) == (200, {"status": "ok"})
     assert "content-security-policy" not in docs.headers
 
@@ -66,17 +71,26 @@ def test_no_script_parses_text_as_markup() -> None:
 
 
 def test_the_page_loads_nothing_from_another_origin_and_runs_no_inline_code() -> None:
-    html = (PAGE / "index.html").read_text()
-    files = {path: path.read_text() for path in [PAGE / "index.html", *STATIC] if path.suffix in CODE}
+    files = {path: path.read_text() for path in [*HTML, *STATIC] if path.suffix in CODE}
     assert {path.name: found for path, text in files.items() if (found := set(URL.findall(text)) - ALLOWED)} == {}
-    assert re.findall(r'<(?!a\s)[^>]*\b(?:src|href)="(?!/static/)[^"]*"', html) == []  # nor a protocol-relative //host
-    assert set(re.findall(r'<a\s[^>]*\bhref="([^"]*)"', html)) == {"/", "/how"}  # links to this service's pages
-    assert re.findall(r"<script(?![^>]*\bsrc=)|<style|\sstyle=|\son[a-z]+=", html) == []
+    for html in (files[path] for path in HTML):
+        # Nothing is loaded from elsewhere, nor from a protocol-relative //host.
+        assert re.findall(r'<(?!a\s)[^>]*\b(?:src|href)="(?!/static/)[^"]*"', html) == []
+        assert set(re.findall(r'<a\s[^>]*\bhref="([^"]*)"', html)) == {"/", "/how"}  # links to this service's pages
+        assert re.findall(r"<script(?![^>]*\bsrc=)|<style|\sstyle=|\son[a-z]+=", html) == []
+        assert re.findall(r"url\((?!#)", html) == []  # an SVG part may name another part of the page, and nothing else
     assert [path.name for path, text in files.items() if "@import" in text] == []
-    # The one url() kind is a font file beside its style sheet, so it is served under the same versioned path.
-    found = {(path, link) for path, text in files.items() for link in re.findall(r"url\(([^)]*)\)", text)}
+    # In a style sheet, the one url() kind is a font file beside it, so it comes from the same versioned path.
+    sheets = {path: text for path, text in files.items() if path.suffix == ".css"}
+    found = {(path, link) for path, text in sheets.items() for link in re.findall(r"url\(([^)]*)\)", text)}
     assert found and all(re.fullmatch(r"[a-z0-9-]+\.woff2", link) and (path.parent / link).is_file()
                          for path, link in found)  # fmt: skip
+
+
+def test_each_part_of_the_diagram_has_its_text_in_depth_as_a_template() -> None:
+    html = (PAGE / "how.html").read_text()
+    parts = re.findall(r'class="hit" data-k="([a-z]+)"', html)
+    assert len(parts) == 17 and sorted(parts) == sorted(re.findall(r'<template id="deep-([a-z]+)">', html))
 
 
 def test_each_font_is_declared_and_has_its_licence_beside_it() -> None:
@@ -90,13 +104,14 @@ def test_each_font_is_declared_and_has_its_licence_beside_it() -> None:
 
 async def test_each_static_link_names_the_version_and_only_the_page_is_checked_again(tmp_path: Path) -> None:
     async with service(tmp_path / "empty.db") as client:
-        page = await client.get("/")
+        page, how = await client.get("/"), await client.get("/how")
         script = await client.get(f"/static/{VERSION}/js/main.js")
         again = await client.get(f"/static/{VERSION}/js/main.js", headers={"If-None-Match": script.headers["etag"]})
         old_version = await client.get("/static/0123456789ab/js/main.js")
         no_version = await client.get("/static/js/main.js")
-    links = re.findall(r'(?:src|href)="(/static/[^"]*)"', page.text)
-    assert len(links) == 4 and all(link.startswith(f"/static/{VERSION}/") for link in links)
+    links = [re.findall(r'(?:src|href)="(/static/[^"]*)"', reply.text) for reply in (page, how)]
+    assert [len(found) for found in links] == [4, 5]
+    assert all(link.startswith(f"/static/{VERSION}/") for found in links for link in found)
     assert page.headers["cache-control"] == "no-cache"
     assert (script.headers["cache-control"], again.status_code, again.headers["cache-control"]) == (
         LONG_CACHE, 304, LONG_CACHE)  # fmt: skip

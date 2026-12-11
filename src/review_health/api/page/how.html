@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How this works · Code review health</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/fonts/fonts.css">
+<link rel="stylesheet" href="/static/site.css">
+<link rel="stylesheet" href="/static/how.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="mark" href="/"><i></i>Code review health</a>
+    <nav><a href="/">Analyze</a><a href="/how" class="on">How this works</a></nav>
+  </header>
+  <section class="hw">
+    <h1>How this works.</h1>
+    <span class="label">Click any part of the diagram.</span>
+    <div class="stage">
+    <svg class="dia" viewBox="0 0 1200 770" role="group" aria-label="System diagram: pre-processing, the agent harness and the evaluation harness">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#17181C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+        <path id="p-sync" d="M296 140 H392"/><path id="p-a" d="M506 140 H562"/><path id="p-b" d="M724 140 H780"/><path id="p-c" d="M942 140 H998"/>
+        <path id="p-first" d="M1081 188 V244 H690 V318"/><path id="p-read" d="M450 196 V312"/>
+        <path id="p-ask" d="M636 364 H541"/><path id="p-facts" d="M541 346 H636"/>
+        <path id="p-rep" d="M744 364 H806"/><path id="p-chk" d="M898 364 H942"/><path id="p-out" d="M1018 364 H1062"/>
+        <path id="p-e1" d="M344 660 H400"/><path id="p-e2" d="M562 660 H618"/><path id="p-e3" d="M850 660 H896"/>
+      </defs>
+
+      <!-- band A: pre-processing -->
+      <text class="band" x="40" y="48">Pre-processing</text><text x="196" y="48">no model: plain code and statistics</text>
+      <g class="hit" data-k="repo" tabindex="0" role="button" aria-label="Contributors and the GitHub repository">
+        <g class="ln"><circle cx="62" cy="122" r="9"/><path d="M46 158c0-12 7-18 16-18s16 6 16 18"/><circle cx="104" cy="128" r="8"/><path d="M90 160c0-10 6-16 14-16s14 6 14 16"/></g>
+        <path class="ln" d="M128 140 H172" marker-end="url(#ah)"/>
+        <rect class="card" x="180" y="96" width="112" height="88" rx="16"/>
+        <g class="ln"><circle cx="216" cy="122" r="6"/><circle cx="216" cy="160" r="6"/><circle cx="256" cy="134" r="6"/><path d="M216 128v26M256 140c0 12-40 6-40 14"/></g>
+        <text class="t" x="236" y="206" text-anchor="middle">GitHub repository</text><text x="80" y="184" text-anchor="middle">contributors</text>
+      </g>
+      <path class="ln" d="M296 140 H392" marker-end="url(#ah)"/><text x="344" y="128" text-anchor="middle">sync</text>
+      <g class="hit" data-k="store" tabindex="0" role="button" aria-label="The store, a SQLite database">
+        <g class="breathe"><path class="card" d="M398 108 v64 a52 14 0 0 0 104 0 v-64"/><ellipse class="card" cx="450" cy="108" rx="52" ry="14"/>
+        <path class="ln" d="M398 130 a52 14 0 0 0 104 0M398 152 a52 14 0 0 0 104 0"/></g>
+        <text class="t" x="450" y="82" text-anchor="middle">store · SQLite</text>
+      </g>
+      <path class="ln" d="M506 140 H562" marker-end="url(#ah)"/>
+      <g class="hit" data-k="signals" tabindex="0" role="button" aria-label="13 signals per period">
+        <rect class="card" x="570" y="96" width="150" height="88" rx="16"/>
+        <g class="sig"><rect class="ink" x="586" y="140" width="6" height="30" rx="2"/><rect class="ink dl20" x="596" y="128" width="6" height="42" rx="2"/><rect class="ink dl40" x="606" y="146" width="6" height="24" rx="2"/><rect class="ink dl10" x="616" y="134" width="6" height="36" rx="2"/><rect class="ink dl50" x="626" y="150" width="6" height="20" rx="2"/><rect class="ink dl30" x="636" y="138" width="6" height="32" rx="2"/><rect class="ink dl60" x="646" y="144" width="6" height="26" rx="2"/><rect class="ink dl15" x="656" y="132" width="6" height="38" rx="2"/><rect class="ink dl45" x="666" y="148" width="6" height="22" rx="2"/><rect class="ink dl25" x="676" y="140" width="6" height="30" rx="2"/><rect class="ink dl55" x="686" y="152" width="6" height="18" rx="2"/><rect class="ink dl35" x="696" y="136" width="6" height="34" rx="2"/><rect class="pk still" x="706" y="108" width="6" height="62" rx="2"/></g>
+        <text class="t" x="645" y="206" text-anchor="middle">13 signals per period</text>
+      </g>
+      <path class="ln" d="M724 140 H780" marker-end="url(#ah)"/>
+      <g class="hit" data-k="stats" tabindex="0" role="button" aria-label="Statistics: is a signal usual or not">
+        <rect class="card fill-ink" x="788" y="96" width="150" height="88" rx="16"/>
+        <rect x="802" y="140" width="122" height="26" rx="6" fill="#3A3C44"/><path d="M802 153 H924" stroke="#8D9098" stroke-width="1.5" stroke-dasharray="4 5"/>
+        <g fill="#fff"><circle cx="814" cy="150" r="3.5"/><circle cx="830" cy="157" r="3.5"/><circle cx="846" cy="148" r="3.5"/><circle cx="862" cy="155" r="3.5"/><circle cx="878" cy="151" r="3.5"/><circle cx="894" cy="158" r="3.5"/></g>
+        <circle class="pk blink" cx="912" cy="114" r="6"/>
+        <text class="t" x="863" y="206" text-anchor="middle">statistics: usual or not?</text>
+      </g>
+      <path class="ln" d="M942 140 H998" marker-end="url(#ah)"/>
+      <g class="hit" data-k="finding" tabindex="0" role="button" aria-label="The finding: facts with IDs">
+        <rect class="card" x="1006" y="96" width="150" height="88" rx="16"/>
+        <g class="ln w3"><path d="M1024 120h60M1024 140h82M1024 160h46"/></g><circle class="pk" cx="1128" cy="120" r="5"/>
+        <text class="t" x="1081" y="82" text-anchor="middle">the finding: facts with IDs</text>
+      </g>
+
+      <!-- band B: agent harness -->
+      <rect x="200" y="262" width="956" height="250" rx="26" fill="#FFD9CC" opacity=".6"/>
+      <text class="band" x="216" y="296">Agent harness</text><text x="216" y="314">the language model</text><text x="216" y="329">works only here</text>
+      <g class="hit" data-k="caps" tabindex="0" role="button" aria-label="Caps and the identity of a run">
+        <rect class="card" x="216" y="348" width="124" height="94" rx="16"/><text class="t" x="278" y="372" text-anchor="middle">caps</text><text class="ink" x="278" y="391" text-anchor="middle">12 turns</text><text class="ink" x="278" y="407" text-anchor="middle">8 tool calls</text><text class="ink" x="278" y="423" text-anchor="middle">90 s · $1</text>
+      </g>
+      <path class="ln" d="M1081 188 V244 H690 V318" marker-end="url(#ah)"/><text x="884" y="238" text-anchor="middle">first message: the finding</text>
+      <path class="ln dash" d="M450 312 V196" marker-end="url(#ah)"/><text x="460" y="252">read-only</text>
+      <g class="hit" data-k="tools" tabindex="0" role="button" aria-label="Three read-only tools">
+        <rect class="card" x="365" y="318" width="170" height="24" rx="12"/><text class="ink" x="450" y="334" text-anchor="middle">signal_history</text>
+        <rect class="card" x="365" y="348" width="170" height="24" rx="12"/><text class="ink" x="450" y="364" text-anchor="middle">breakdown</text>
+        <rect class="card" x="365" y="378" width="170" height="24" rx="12"/><text class="ink" x="450" y="394" text-anchor="middle">list_pull_requests</text>
+      </g>
+      <path class="ln" d="M541 346 H632" marker-end="url(#ah)"/><text x="586" y="338" text-anchor="middle">facts</text>
+      <path class="ln" d="M636 364 H545" marker-end="url(#ah)"/><text x="590" y="380" text-anchor="middle">asks</text>
+      <g class="hit" data-k="ledger" tabindex="0" role="button" aria-label="The ledger of facts">
+        <path class="ln" d="M450 404 V430" marker-end="url(#ah)"/>
+        <rect class="card" x="365" y="436" width="170" height="50" rx="14"/><text class="t" x="450" y="458" text-anchor="middle">ledger</text><text x="450" y="474" text-anchor="middle">every fact, by ID</text>
+      </g>
+      <g class="hit" data-k="model" tabindex="0" role="button" aria-label="The language model">
+        <rect class="card breathe" x="640" y="322" width="100" height="84" rx="20"/>
+        <g class="ln"><path class="w5" d="M672 352h.01M708 352h.01"/><path d="M676 376c8 7 20 7 28 0"/></g>
+        <text class="t" x="690" y="428" text-anchor="middle">model</text>
+      </g>
+      <path class="ln" d="M744 364 H802" marker-end="url(#ah)"/>
+      <g class="hit" data-k="report" tabindex="0" role="button" aria-label="The typed report with blanks">
+        <path class="card" d="M810 318 h60 l24 24 v72 h-84 z"/><path class="ln" d="M870 318 v24 h24"/>
+        <g class="ln"><path d="M822 356h28M822 374h16M822 392h34"/></g>
+        <g fill="#FFE9A8" stroke="#17181C" stroke-width="1.5" stroke-dasharray="3 3"><rect x="856" y="349" width="26" height="13" rx="3"/><rect x="844" y="367" width="26" height="13" rx="3"/></g>
+        <text class="t" x="852" y="436" text-anchor="middle">report with blanks</text>
+      </g>
+      <path class="ln" d="M898 364 H938" marker-end="url(#ah)"/>
+      <g class="hit" data-k="check" tabindex="0" role="button" aria-label="The code check">
+        <circle class="card fill-ok" cx="980" cy="364" r="36"/><path class="ln tick" d="M964 366l11 11 20-24"/>
+        <text class="t" x="980" y="424" text-anchor="middle">code check</text>
+      </g>
+      <path class="ln dash" d="M980 326 C980 288 700 288 694 318" marker-end="url(#ah)"/><text x="836" y="312" text-anchor="middle">one repair turn</text>
+      <path class="ln dash" d="M537 462 H980 V444"/><text x="760" y="478" text-anchor="middle">every blank is checked against the ledger</text>
+      <path class="ln" d="M1018 364 H1058" marker-end="url(#ah)"/>
+      <g class="hit" data-k="insight" tabindex="0" role="button" aria-label="The insight and the stored run">
+        <path class="card fill-do" d="M1066 318 h46 l24 24 v72 h-70 z"/><path class="ln" d="M1112 318 v24 h24"/>
+        <g class="ln"><path d="M1078 360h44M1078 378h30M1078 396h40"/></g>
+        <text class="t" x="1101" y="436" text-anchor="middle">insight</text><text x="1101" y="452" text-anchor="middle">stored with</text><text x="1101" y="466" text-anchor="middle">its transcript</text>
+      </g>
+
+      <!-- band C: evaluation harness -->
+      <path class="ln dash" d="M483 620 V516"/><text x="493" y="536">the same code, unchanged</text>
+      <rect x="200" y="548" width="956" height="204" rx="26" fill="#CFE4FF" opacity=".75"/>
+      <text class="band" x="216" y="582">Evaluation harness</text><text x="216" y="600">how we know how good it is</text>
+      <g class="hit" data-k="snapshots" tabindex="0" role="button" aria-label="Snapshots of six real repositories">
+        <g><path class="card" d="M246 632 v40 a34 10 0 0 0 68 0 v-40"/><ellipse class="card" cx="280" cy="632" rx="34" ry="10"/><path class="ln" d="M246 652 a34 10 0 0 0 68 0"/></g>
+        <text class="t" x="280" y="706" text-anchor="middle">6 real repositories</text><text x="280" y="722" text-anchor="middle">a year each, no names</text>
+      </g>
+      <path class="ln" d="M344 660 H396" marker-end="url(#ah)"/>
+      <g class="hit" data-k="plant" tabindex="0" role="button" aria-label="Plant one known problem">
+        <rect class="card" x="404" y="620" width="158" height="78" rx="16"/>
+        <g><rect class="ink" x="422" y="664" width="10" height="18" rx="2"/><rect class="ink" x="438" y="660" width="10" height="22" rx="2"/><rect class="ink" x="454" y="666" width="10" height="16" rx="2"/><rect class="pk blink" x="470" y="638" width="10" height="44" rx="2"/></g>
+        <text class="ink" x="520" y="656" text-anchor="middle">plant one</text><text class="ink" x="520" y="672" text-anchor="middle">known</text><text class="ink" x="520" y="688" text-anchor="middle">problem</text>
+      </g>
+      <path class="ln" d="M562 660 H614" marker-end="url(#ah)"/>
+      <g class="hit" data-k="layers" tabindex="0" role="button" aria-label="Three layers of scores">
+        <rect class="card" x="622" y="608" width="228" height="28" rx="14"/><text class="ink" x="736" y="626" text-anchor="middle">1 · statistics · 18 of 38</text>
+        <rect class="card" x="622" y="646" width="228" height="28" rx="14"/><text class="ink" x="736" y="664" text-anchor="middle">2 · cause rules</text>
+        <rect class="card" x="622" y="684" width="228" height="28" rx="14"/><text class="ink" x="736" y="702" text-anchor="middle">3 · agent · 11 of 21</text>
+      </g>
+      <path class="ln" d="M850 660 H892" marker-end="url(#ah)"/>
+      <g class="hit" data-k="judge" tabindex="0" role="button" aria-label="The judge with a rubric, pending">
+        <rect class="card dash" x="900" y="628" width="124" height="64" rx="16"/><text class="t" x="962" y="656" text-anchor="middle">judge</text><text x="962" y="674" text-anchor="middle">pending</text>
+      </g>
+      <path class="ln" d="M1024 660 H1052" marker-end="url(#ah)"/>
+      <g class="hit" data-k="gate" tabindex="0" role="button" aria-label="The gate">
+        <rect class="card" x="1060" y="636" width="78" height="48" rx="16"/><text class="t" x="1099" y="665" text-anchor="middle">gate</text>
+      </g>
+
+      <!-- data in motion -->
+      <g id="packets"></g>
+    </svg>
+    </div>
+    <div class="gist" id="gist"></div>
+    <div class="tile deep" id="deep"></div>
+  </section>
+  <footer></footer>
+</div>
+<!-- deep:start -->
+<template id="deep-repo"><p>A sync copies one repository's pull requests, reviews and issues from GitHub into the store. The store is one
+SQLite file on disk. SQLite is a database that lives in a single file, with no server. Every later answer reads the
+store only, so no answer waits on GitHub.</p>
+
+<p>The sync talks to GitHub's GraphQL API. GraphQL is a way to ask for exactly the fields you name, and no others.
+GitHub charges each call in rate points, and a token has a budget of points per hour.</p><h4>What the query asks for</h4><p>The queries ask for numbers, times, logins and file paths only. They ask for no title, no description and no
+comment. The parser uses the paths to set two flags, docs only and touches tests, and then drops them.</p>
+<p class="label">real output · the fields of the pull request query</p>
+<pre class="out">Fields the pull request query asks for, object by object:
+  rateLimit                                           cost, remaining, resetAt
+  repository                                          hasIssuesEnabled
+  repository.pullRequests.pageInfo                    hasNextPage, endCursor
+  repository.pullRequests.nodes                       number, isDraft, state, createdAt, updatedAt, mergedAt, closedAt,
+                                                      additions, deletions, changedFiles
+  repository.pullRequests.nodes.author                __typename, login
+  repository.pullRequests.nodes.timelineItems.nodes   __typename, createdAt
+  repository.pullRequests.nodes.reviews.pageInfo      hasNextPage, endCursor
+  repository.pullRequests.nodes.reviews.nodes         id, state, submittedAt
+  repository.pullRequests.nodes.reviews.nodes.author  __typename, login
+  repository.pullRequests.nodes.files                 totalCount
+  repository.pullRequests.nodes.files.nodes           path
+
+Text fields asked (title, body..., comment, comments):
+  PULL_REQUESTS  none
+  ISSUES         none
+  REVIEWS        none</pre>
+
+<ul class="plain">
+  <li>No text field means no stranger's text can reach the model later. That blocks prompt injection: text written to
+  give a model orders, such as a title that says "ignore your rules".</li>
+  <li>The store does hold logins, because a review by the author must not count. So no store file ever goes into the
+  repository.</li>
+  <li>The demo uses a snapshot instead of a live sync. It holds one year of <code>astral-sh/uv</code> in a
+  file, with pseudonyms.</li>
+</ul></template>
+<template id="deep-store"><h4>The sync loop</h4><p>Pages come newest update first. A first sync reaches back 150 days. A later sync stops at the last sync's time,
+less five minutes, so it reads only what changed.</p>
+<p class="label">pseudocode · src/review_health/sync/job.py</p>
+<pre class="code pseudo">sync(repo):
+    if the store has synced repo before:
+        cutoff = last synced_through - 5 minutes
+    else:
+        cutoff = now - 150 days                  # a first sync
+    write state "running"
+    for page in GraphQL pull requests, newest update first, 50 a page:
+        keep the items updated after cutoff
+        for a pull request with more than 100 reviews:
+            read its other reviews, 100 a call
+        store.upsert(parse(page))                # insert, or replace by key
+        stop at the first item older than cutoff
+    the same for issues, 100 a page
+    write state "done", with synced_through = the start time
+    on a rate limit or an error: write state "failed" and stop</pre>
+
+<p>Upsert means insert a row, or replace the row with the same key. So a sync can run twice and the store stays the
+same. A rate limit ends the sync; it has no resume. The next sync starts again from the cutoff.</p><h4>The data rules that matter</h4><p>Four rules decide what counts. Every signal depends on them.</p>
+<p class="label">pseudocode · src/review_health/github/parse.py and signals/definitions.py</p>
+<pre class="code pseudo">is_person(author):
+    no for a deleted account, a GitHub Bot account,
+       a login that ends in "[bot]", or a login on the TOML bot list
+    otherwise yes
+
+opened_for_review(pr):
+    if the first draft event is "ready for review": that event's time
+    if it is a draft with no events: never
+    otherwise: the time it was created
+
+eligible(pr):
+    by a person, not a draft now, and opened for review
+
+first_review(pr):
+    the earliest review by another person,
+    at or after the open time, and not after the merge or close</pre>
+
+<p>A draft is a pull request that its author marks as not ready. So the wait starts when the author asks for review,
+not when the draft appears. Here are three real pull requests of <code>astral-sh/uv</code> under the open rule:</p>
+<p class="label">real output · the open rule on three real pull requests</p>
+<pre class="out">#23558  created 2026-12-04 19:54  draft now: no 
+        events by time: none
+        opened for review: 2026-12-04 19:54
+#23535  created 2026-12-04 00:34  draft now: yes
+        events by time: none
+        opened for review: never
+#23490  created 2026-12-02 09:12  draft now: no 
+        events by time: ReadyForReview 12-02 15:30, ConvertToDraft 12-03 09:00, ReadyForReview 12-03 11:00
+        opened for review: 2026-12-02 15:30
+#23472  created 2026-11-30 08:00  draft now: yes
+        events by time: ConvertToDraft 12-01 12:00
+        opened for review: 2026-11-30 08:00
+#23411  created 2026-11-28 14:05  draft now: no 
+        events by time: none
+        opened for review: 2026-11-28 14:05</pre></template>
+<template id="deep-signals"><p>A period runs from a start day up to, but not including, an end day. It is 7 to 31 days long. Its baseline is the 8
+periods of the same length just before it. The demo period has 14 days, so its baseline reaches back 112 days.</p><h4>One signal by hand</h4><p>Take one week and a few invented pull requests. People show as A, B and C, and <code>renovate</code> is a bot. Only
+eligible pull requests that opened for review in the period count.</p>
+<p class="label">real output · the counting rules on a tiny case</p>
+<pre class="out">The period P is 2026-11-09..2026-11-16. The last sync started on Nov 18 00:00. People show as A, B, C.
+
+number  author    person  draft  opened for review  merged        eligible  opened in P
+#101    A         yes     no     Nov 03 09:00       Nov 04 09:00  yes       no
+#102    C         yes     no     Nov 10 09:00       Nov 11 09:00  yes       yes
+#103    A         yes     no     Nov 10 08:00       -             yes       yes
+#104    renovate  no      no     Nov 10 06:00       Nov 10 07:00  no        no
+#105    B         yes     no     Nov 11 10:00       Nov 11 12:00  yes       yes
+#106    C         yes     yes    -                  -             no        no
+#107    A         yes     no     Nov 13 09:00       -             yes       yes
+#108    C         yes     no     Nov 14 10:00       -             yes       yes
+
+prs_opened: 5   counted: #102, #103, #105, #107, #108
+prs_merged: 2   counted: #102, #105</pre>
+
+<p>Now the wait for a first review. Each eligible pull request has a wait from its open time to its first review by
+another person. One that still waits has no wait yet, so it does not count. The median is the middle value when the
+waits are in order.</p>
+<p class="label">real output · the median wait, by hand</p>
+<pre class="out">number  opened for review  first review   wait in hours
+#102    Nov 10 09:00       Nov 10 13:00   4
+#103    Nov 10 08:00       Nov 12 08:00   48
+#105    Nov 11 10:00       none           -
+#107    Nov 13 09:00       Nov 16 09:00   72
+#108    Nov 14 10:00       none           -
+
+median_first_review_wait_hours: value 48.0, n 3</pre>
+
+<ul class="plain">
+  <li>Three pull requests have a wait: 4, 48 and 72 hours. The middle one is 48, so the signal is 48 hours.</li>
+  <li><code>n 3</code> is the sample size: the number of values behind the median.</li>
+  <li>Two still wait. The service counts them as a caveat, because each one can only raise the median later.</li>
+</ul><h4>The 13 signals</h4><p>Each signal answers one plain question about the period. A share is a part of a whole, written as a percent.</p>
+<table>
+  <tr><th>signal</th><th>the question it answers</th></tr>
+  <tr><td><code>prs_opened</code>, <code>prs_merged</code></td><td>How many pull requests by people opened for review,
+  or merged?</td></tr>
+  <tr><td><code>median_first_review_wait_hours</code></td><td>How long did a pull request wait for its first review by
+  another person?</td></tr>
+  <tr><td><code>median_time_to_merge_hours</code></td><td>How long from open to merge?</td></tr>
+  <tr><td><code>median_review_to_merge_hours</code></td><td>How long from the first review to merge?</td></tr>
+  <tr><td><code>reviews_done</code></td><td>How many reviewer and pull request pairs? Each reviewer counts once per
+  pull request.</td></tr>
+  <tr><td><code>active_reviewers</code></td><td>How many people reviewed at least once?</td></tr>
+  <tr><td><code>top_two_review_share</code></td><td>What share of the pairs did the two busiest reviewers do?</td></tr>
+  <tr><td><code>unreviewed_merge_share</code></td><td>What share of merges had no review by another person?</td></tr>
+  <tr><td><code>bot_review_share</code></td><td>What share of all reviews did bots write?</td></tr>
+  <tr><td><code>median_change_size_lines</code></td><td>How big was a typical change, in lines added and removed?</td></tr>
+  <tr><td><code>issues_opened</code>, <code>issues_closed</code></td><td>How many issues did people open, or
+  close?</td></tr>
+</table>
+
+<p>Two caveat counts ride along: the pull requests that still wait for a first review, and those still open. In the
+demo period, 13 still wait and 15 are still open.</p>
+<p>A bot's review never counts as a first review. That rule matters in the demo: bots wrote 84% of the reviews, and
+none of them ended a person's wait.</p></template>
+<template id="deep-stats"><h4>The judgment</h4><p>The service asks one question of each signal: how far is this period from its own past? It measures the distance in
+units of the past's normal wobble. That distance is the score.</p>
+
+
+
+<p class="label">pseudocode · src/review_health/finding/detector.py</p>
+<pre class="code pseudo">judge(value, n, baseline_values, unit):
+    if fewer than 6 baseline values: status "too_few"
+    center = median(baseline_values)
+    spread = 1.4826 x median(|v - center| for v in baseline_values)
+    floor  = max(0.10 x |center|, absolute floor of the unit)
+    score  = (value - center) / max(spread, floor)
+    if a median or a share has n < 10: status "too_few"
+    elif |score| >= 5.0: status "unusual"       # the threshold
+    elif |score| >= 3.5: status "borderline"    # the watch level
+    else:                status "usual"
+    direction = "up" if score > 0, "down" if score < 0</pre>
+
+<ul class="plain">
+  <li>The median ignores one wild past period. A mean would not.</li>
+  <li>The spread is the median distance from the center, scaled by 1.4826. That scale makes it match a standard
+  deviation when the data is normal.</li>
+  <li>The floor stops a flat past from giving a huge score. The absolute floors are 1 hour, 5% of a share, 3 counts
+  and 10 lines.</li>
+  <li>A borderline signal is worth a look, but it neither supports a cause nor rules one out.</li>
+</ul><h4>The judgment on the demo's real numbers</h4><p>Here is the same arithmetic for two signals of the demo period. The last line of each block is the service's own
+score, so the hand sum and the code agree.</p>
+<p class="label">real output · the demo period, worked by hand and by the code</p>
+<pre class="out">median_first_review_wait_hours (hours)
+  the 8 baseline values: 5.2857, 3.3143, 1.2943, 1.6511, 5.7413, 1.87, 1.509, 1.3708
+  center = median = 1.76055
+  spread = 1.4826 x median of |value - center| = 1.4826 x 0.428 = 0.635
+  floor  = max(0.1 x 1.76055, 1) = 1
+  score  = (20.7518 - 1.76055) / max(0.635, 1) = 18.99
+  the finding&#x27;s own score: 18.9913; status: unusual
+
+reviews_done (count)
+  the 8 baseline values: 166, 132, 105, 134, 155, 130, 144, 61
+  center = median = 133
+  spread = 1.4826 x median of |value - center| = 1.4826 x 16.5 = 24.463
+  floor  = max(0.1 x 133, 3) = 13.3
+  score  = (57 - 133) / max(24.463, 13.3) = -3.11
+  the finding&#x27;s own score: -3.1067; status: usual
+
+unusual when |score| &gt;= 5.0; borderline when |score| &gt;= 3.5; else usual</pre>
+
+<ul class="plain">
+  <li>The wait scores 18.99: far past the threshold of 5.0, so it is unusual.</li>
+  <li>Reviews done fell from 133 to 57, a big drop. But the past wobbles a lot: one baseline period had 61. So the
+  score is only −3.11, under the watch level of 3.5, and the status is usual.</li>
+  <li>The headline is the unusual signal with the largest score. Here it is the wait.</li>
+</ul>
+
+<p>The threshold 5.0 and the watch level 3.5 are not guesses. The bench chose them on three tuning repositories, by a
+fixed rule. That rule was a poor one, as the bench shows. Both values live in
+<code>config/review_health.toml</code>.</p><h4>The threshold rule</h4><p>The plan fixed the rule before any score. It takes the lowest threshold with a flag rate of 10% or less, else
+the lowest flag rate. The watch level is the threshold less 1.5.</p>
+<p class="label">real output · the sweep on the tuning repositories</p>
+<pre class="out">The sweep on the tuning repositories (the same code that `bench tune` ran before the freeze):
+
+threshold  watch  wait flagged, untouched   recall at 3x          
+      2.5    1.0  0.17 (8/48) [0.08, 0.25]  0.30 (12/40) [0.20, 0.42]
+      3.0    1.5  0.17 (8/48) [0.08, 0.25]  0.28 (11/40) [0.17, 0.40]
+      3.5    2.0  0.12 (6/48) [0.06, 0.21]  0.26 (11/42) [0.14, 0.38]
+      4.0    2.5  0.12 (6/48) [0.06, 0.21]  0.17 (7/42) [0.07, 0.26]
+      5.0    3.5  0.10 (5/48) [0.04, 0.17]  0.16 (7/43) [0.07, 0.26]
+
+Thresholds with a flag rate of 10% or less: none
+choose() picks threshold 5.0, watch 3.5.</pre>
+<p>No threshold reached 10%, so the rule took the lowest flag rate: 5.0, by one period of 48. It never looked at
+recall, which fell from 11 of 42 to 7 of 43.</p></template>
+<template id="deep-finding"><p>A fact is one value with a unit, a sample size and an ID. The ID names the signal, the cut and the period, so the
+same question always gets the same ID. The agent cites facts by these IDs.</p>
+<p class="label">real output · one fact, built twice from the same records</p>
+<pre class="out">fact for P:           Fact(id=&#x27;median_first_review_wait_hours/all:all/2026-11-09..2026-11-16&#x27;, value=48.0, unit=&#x27;hours&#x27;, n=3)
+fact for P, again:    Fact(id=&#x27;median_first_review_wait_hours/all:all/2026-11-09..2026-11-16&#x27;, value=48.0, unit=&#x27;hours&#x27;, n=3)
+Same ID: True
+
+fact for the week before P: Fact(id=&#x27;median_first_review_wait_hours/all:all/2026-11-02..2026-11-09&#x27;, value=6.0, unit=&#x27;hours&#x27;, n=1)</pre>
+<p>The middle part, <code>all:all</code>, is the cut: the whole repository. A cut such as <code>reviewer:reviewer_a</code>
+names one group.</p><h4>The two questions over HTTP</h4><p>The service answers two questions about a period, each through a route. A route is one address that the server
+answers, with its method, such as <code>GET</code>. The period goes in the query string, the part after the
+<code>?</code>: <code>?from=2026-11-10&amp;to=2026-11-24</code>.</p>
+
+
+
+<p class="label">pseudocode · src/review_health/api/</p>
+<pre class="code pseudo">GET /v1/repos/{owner}/{repo}/review-health?from=&amp;to=
+    check the name and the period, else 422
+    if the store does not cover the period and its baseline: 409
+    return the finding, each fact with its "shown" strings
+
+POST /v1/repos/{owner}/{repo}/review-health/investigations?from=&amp;to=
+    if a run of this period, sync, model and prompt exists:
+        return it: 200, and no model call
+    else start one as a background task: 202, with its link
+
+GET /v1/repos/{owner}/{repo}/review-health/investigations?from=&amp;to=
+    the period's runs, newest first, each with report_kind
+
+GET /v1/investigations/{id}
+    the run, its report and its steps</pre>
+
+<p>Here are the real replies, trimmed, from the final code on the committed demo data:</p>
+<p class="label">real output · the two questions, and two errors</p>
+<pre class="out">1. GET /v1/repos/astral-sh/uv/review-health?from=2026-11-10&amp;to=2026-11-24
+   200; the headline&#x27;s entry of 13 signals:
+   {&quot;signal&quot;: &quot;median_first_review_wait_hours&quot;, &quot;status&quot;: &quot;unusual&quot;, &quot;direction&quot;: &quot;up&quot;, &quot;shown&quot;: {&quot;fact&quot;: &quot;20.75 hours&quot;, &quot;n&quot;: &quot;36&quot;, &quot;center&quot;: &quot;1.76 hours&quot;, &quot;score&quot;: &quot;18.99&quot;}}
+
+2. GET /v1/repos/astral-sh/uv/review-health/investigations?from=2026-11-10&amp;to=2026-11-24
+   200 [{&quot;model&quot;: &quot;claude-opus-5-5&quot;, &quot;status&quot;: &quot;done&quot;, &quot;report_kind&quot;: &quot;model&quot;, &quot;link&quot;: &quot;/v1/investigations/e3c07d0acf0045d597b7cc4d9abaf05f&quot;}]
+   then GET the link: likely cause bots_reviewed_instead; 8 steps;
+   first check: bots_reviewed_instead supported: The bot share of reviews was 84%, unusual and up from a usual 5%. This rise goes together with the longer wait for a person&#x27;s first review.
+
+An error: GET /v1/repos/astral-sh/uv/review-health?from=2025-01-06&amp;to=2025-01-20
+   409 {&quot;error&quot;:{&quot;code&quot;:&quot;not_covered&quot;,&quot;message&quot;:&quot;The store covers astral-sh/uv from 2025-12-09T15:35:17Z to 2026-12-09T15:35:17Z; the request needs 2024-09-16 to 2025-01-20.&quot;,&quot;details&quot;:{&quot;covered_from&quot;:&quot;2025-12-09T15:35:17Z&quot;,&quot;synced_through&quot;:&quot;2026-12-09T15:35:17Z&quot;}}}
+Another: GET /v1/repos/astral%20sh/uv/review-health?from=2026-11-10&amp;to=2026-11-24
+   422 {&quot;error&quot;:{&quot;code&quot;:&quot;invalid_repo_name&quot;,&quot;message&quot;:&quot;The owner must be 1 to 39 letters, digits or hyphens, and not start with a hyphen.&quot;,&quot;details&quot;:{}}}</pre>
+
+<ul class="plain">
+  <li>Each fact carries <code>shown</code>: the text of each number, written by the server.</li>
+  <li><code>report_kind</code> says who wrote a saved report: a model, or code from a template.</li>
+  <li>Both errors have the same shape. The 409 names the dates the store covers, so a person knows what to sync.</li>
+  <li>An unexpected error hides its text. A bad input names its field without echoing its value.</li>
+</ul>
+
+<p>A second POST of the same period returns the stored run. It makes no GitHub call and no model call. On the demo, the
+README measured that reply at 0.12 s.</p></template>
+<template id="deep-tools"><h4>The four tools and the ledger</h4><table>
+  <tr><th>tool</th><th>what it returns</th></tr>
+  <tr><td><code>signal_history</code></td><td>One signal over the 8 baseline periods and this one, as judged facts.</td></tr>
+  <tr><td><code>breakdown</code></td><td>One signal cut into groups by a split, each group judged against its own past.
+  The splits are <code>reviewer</code>, <code>size_band</code>, <code>kind</code> and <code>author_group</code>.</td></tr>
+  <tr><td><code>list_pull_requests</code></td><td>Up to 20 pull requests of the period, in a chosen order, with their
+  numbers.</td></tr>
+  <tr><td><code>submit_report</code></td><td>Nothing: it hands the typed report to the checker.</td></tr>
+</table>
+<p>The ledger is every fact that the first message or a tool returned in this run. Each fact keeps the step and
+tool that returned it. The checker only accepts a fact ID that is in the ledger. Reviewers appear as labels such as
+<code>reviewer_a</code>, ranked by their usual review count, never as logins.</p><h4>The worked case: the demo's real report</h4><p>In the demo period, <code>claude-opus-5-5</code> ran once at prompt version 4. It made two model turns. In the first
+turn it called five tools at once; in the second it submitted the report.</p>
+<p class="label">real output · demo/investigation.json: the run, its steps</p>
+<pre class="out">demo/investigation.json: format 1, keys [&#x27;format&#x27;, &#x27;investigation&#x27;, &#x27;steps&#x27;]
+investigation:
+  id: e3c07d0acf0045d597b7cc4d9abaf05f
+  repo: astral-sh/uv
+  period: 2026-11-10..2026-11-24
+  synced_through: 2026-12-09T15:35:17Z
+  model: claude-opus-5-5
+  prompt_version: 4
+  status: done
+  started_at: 2026-12-09T20:41:30Z
+  finished_at: 2026-12-09T20:41:58Z
+  cost_usd: 0.136115
+  report: an object with [&#x27;report&#x27;, &#x27;rendered&#x27;, &#x27;confidence&#x27;, &#x27;confidence_status&#x27;, &#x27;confidence_note&#x27;, &#x27;evidence&#x27;, &#x27;run&#x27;]
+    its likely cause: bots_reviewed_instead
+steps: 8
+  1  model                                                                              facts 0
+  2  tool  breakdown           {&quot;signal&quot;: &quot;reviews_done&quot;, &quot;split&quot;: &quot;reviewer&quot;}          facts 96
+  3  tool  breakdown           an object of 66 characters                               facts 10
+  4  tool  breakdown           an object of 61 characters                               facts 6
+  5  tool  breakdown           an object of 69 characters                               facts 6
+  6  tool  signal_history      {&quot;signal&quot;: &quot;bot_review_share&quot;}                           facts 9
+  7  model                                                                              facts 0
+  8  tool  submit_report       an object of 5173 characters                             facts 0</pre>
+<p class="label">real output · the same report, rendered</p>
+<pre class="out">astral-sh/uv 2026-11-10..2026-11-24: claude-opus-5-5, prompt version 4
+
+summary:
+  The median wait for a first review from a person was 20.75 hours, against a usual 1.76 hours. Over the same period, bots wrote 84% of all reviews, against a usual 5%. The bot share was already rising in the two periods before this one (43% and then 50%), so this looks like a continuing climb rather than a one-period spike. Pull requests opened, merges, reviews done and active reviewers were all within their usual range. 13 pull requests are still waiting for a first review.
+
+likely cause: bots_reviewed_instead
+checks:
+  bots_reviewed_instead        supported
+  more_prs_arrived             ruled_out
+  less_review_done             ruled_out
+  one_reviewer_stepped_back    ruled_out
+  mix_shifted                  ruled_out
+  one_group_got_slower         still_possible
+  team_did_less_overall        ruled_out
+  sample_too_small             ruled_out
+
+confidence: 45%: of 9 bench reports with similar evidence, 4 named the planted cause. The bench uses planted problems, which are simpler than real ones.
+run: 2 model turns, 5 tool reads, 1 report submitted, 0 repairs, $0.136, 27.293 s
+evidence items: 20</pre>
+<ul class="plain">
+  <li>It supports one cause, <code>bots_reviewed_instead</code>, and rules out six.</li>
+  <li>It leaves one cause, <code>one_group_got_slower</code>, as still possible.</li>
+  <li>The run cost $0.136 and took 27.3 s. The checker passed it the first time, so it needed no repair turn.</li>
+</ul></template>
+<template id="deep-ledger"><h4>The four tools and the ledger</h4><table>
+  <tr><th>tool</th><th>what it returns</th></tr>
+  <tr><td><code>signal_history</code></td><td>One signal over the 8 baseline periods and this one, as judged facts.</td></tr>
+  <tr><td><code>breakdown</code></td><td>One signal cut into groups by a split, each group judged against its own past.
+  The splits are <code>reviewer</code>, <code>size_band</code>, <code>kind</code> and <code>author_group</code>.</td></tr>
+  <tr><td><code>list_pull_requests</code></td><td>Up to 20 pull requests of the period, in a chosen order, with their
+  numbers.</td></tr>
+  <tr><td><code>submit_report</code></td><td>Nothing: it hands the typed report to the checker.</td></tr>
+</table>
+<p>The ledger is every fact that the first message or a tool returned in this run. Each fact keeps the step and
+tool that returned it. The checker only accepts a fact ID that is in the ledger. Reviewers appear as labels such as
+<code>reviewer_a</code>, ranked by their usual review count, never as logins.</p><h4>A number leads to its fact</h4><p>In the report, each placeholder becomes a button with the fact's <code>shown</code> string. A press lights the fact's
+row in the evidence table. That row names the step and the tool that returned the fact. On the demo, the page holds 23
+number buttons.</p></template>
+<template id="deep-model"><p>The finding says what is unusual. It does not say why. The agent answers why. An agent is a model that calls tools
+in a loop: it asks for facts, reads them, and asks again. When it has enough, it submits a report. Code then checks
+every number and every verdict in that report before anyone sees it.</p><h4>The loop</h4><p class="label">pseudocode · src/review_health/agent/investigator.py</p>
+<pre class="code pseudo">investigate(repo, period):
+    if no model key: return template("no_model_key")
+    finding = the finding of the period
+    ledger  = the finding's facts, from "the first message"
+    messages = [first message]              # the system prompt is fixed
+    repaired = false
+    loop:
+        if a cap is hit: return template(that cap)
+        reply = model.turn(prompt, tools, messages)  # the meter adds cost
+        for call in reply.tool_calls:
+            if call is submit_report:
+                errors = check(call.report, ledger)
+                if not errors: return render(call.report)  # fills numbers
+                if repaired: return template("checker_failed_twice")
+                send the errors back; repaired = true  # one repair
+            else:
+                facts = run the tool
+                ledger.add(facts, step, tool)
+                send the facts back</pre>
+
+<p>A template report is the report that code writes from a fixed form when no model can answer. It names no cause,
+lists the unusual signals, and says why no model wrote it. A run always ends with a report: a model's or a
+template.</p><h4>Cost, and the one cache mark</h4><p>The cost meter adds each turn's cost from its four token counts and the price table. For
+<code>claude-opus-5-5</code>, a million tokens cost $4 of input, $20 of output, $5 of cache writes and $0.20 of cache
+reads. The meter refuses a model call that would start at a cap.</p>
+<p>A cache keeps text that the model has read, so the next call reads it for less. The tools and the system prompt are
+the same in every run. So the one cache mark sits on the system block, and the cache keeps that stable prefix.</p>
+<p class="label">real output · the request body that the client builds (no call is made)</p>
+<pre class="out">The request body that AnthropicModel.request() builds (no call is made):
+  system: [{&quot;type&quot;: &quot;text&quot;, &quot;text&quot;: &quot;the system prompt&quot;, &quot;cache_control&quot;: {&quot;type&quot;: &quot;ephemeral&quot;}}]
+  a top-level cache_control: False
+  tools, in order: [&#x27;signal_history&#x27;, &#x27;breakdown&#x27;, &#x27;list_pull_requests&#x27;, &#x27;submit_report&#x27;]
+
+The API renders tools, then system, then messages. A mark on the system block caches both.</pre></template>
+<template id="deep-report"><h4>The typed report and its placeholders</h4><p>The model cannot write a number. Each text field must hold placeholders instead, and code fills them from the
+ledger. A placeholder names a part of a fact by its ID.</p>
+<p class="label">pseudocode · src/review_health/agent/report.py and render.py</p>
+<pre class="code pseudo">Report:
+    summary:      1 to 5 sentences, no digits
+    checks:       one per cause: cause, verdict, reason, fact_ids
+    likely_cause: a cause with a "supported" check, or "none"
+    meaning:      1 to 3 sentences, no digits
+    actions:      0 to 3 short suggestions, no digits
+
+placeholders:  {{fact:ID}}  {{center:ID}}  {{score:ID}}  {{n:ID}}
+"rose to {{fact:median_first_review_wait_hours/all:all/2026-11-10..
+2026-11-24}}"   is rendered as   "rose to 20.75 hours"</pre>
+
+<p>The cause list holds eight fixed causes, each with a rule in code. A verdict is <code>supported</code>,
+<code>ruled_out</code> or <code>still_possible</code>.</p>
+<table>
+  <tr><th>cause</th><th>the rule that supports it</th></tr>
+  <tr><td><code>more_prs_arrived</code></td><td><code>prs_opened</code> unusual and up</td></tr>
+  <tr><td><code>less_review_done</code></td><td><code>active_reviewers</code> or <code>reviews_done</code> unusual and down</td></tr>
+  <tr><td><code>one_reviewer_stepped_back</code></td><td>in the reviewer split, one group unusual and down, another usual</td></tr>
+  <tr><td><code>bots_reviewed_instead</code></td><td><code>bot_review_share</code> unusual and up</td></tr>
+  <tr><td><code>mix_shifted</code></td><td>a group's share of opened pull requests unusual and up, and that group usually waits longer</td></tr>
+  <tr><td><code>one_group_got_slower</code></td><td>in a split of the wait, one group unusual and up, another usual</td></tr>
+  <tr><td><code>team_did_less_overall</code></td><td><code>prs_merged</code> or <code>issues_closed</code> unusual and down</td></tr>
+  <tr><td><code>sample_too_small</code></td><td>the headline wait has the status <code>too_few</code></td></tr>
+</table><h4>The worked case: the demo's real report</h4><p>In the demo period, <code>claude-opus-5-5</code> ran once at prompt version 4. It made two model turns. In the first
+turn it called five tools at once; in the second it submitted the report.</p>
+<p class="label">real output · demo/investigation.json: the run, its steps</p>
+<pre class="out">demo/investigation.json: format 1, keys [&#x27;format&#x27;, &#x27;investigation&#x27;, &#x27;steps&#x27;]
+investigation:
+  id: e3c07d0acf0045d597b7cc4d9abaf05f
+  repo: astral-sh/uv
+  period: 2026-11-10..2026-11-24
+  synced_through: 2026-12-09T15:35:17Z
+  model: claude-opus-5-5
+  prompt_version: 4
+  status: done
+  started_at: 2026-12-09T20:41:30Z
+  finished_at: 2026-12-09T20:41:58Z
+  cost_usd: 0.136115
+  report: an object with [&#x27;report&#x27;, &#x27;rendered&#x27;, &#x27;confidence&#x27;, &#x27;confidence_status&#x27;, &#x27;confidence_note&#x27;, &#x27;evidence&#x27;, &#x27;run&#x27;]
+    its likely cause: bots_reviewed_instead
+steps: 8
+  1  model                                                                              facts 0
+  2  tool  breakdown           {&quot;signal&quot;: &quot;reviews_done&quot;, &quot;split&quot;: &quot;reviewer&quot;}          facts 96
+  3  tool  breakdown           an object of 66 characters                               facts 10
+  4  tool  breakdown           an object of 61 characters                               facts 6
+  5  tool  breakdown           an object of 69 characters                               facts 6
+  6  tool  signal_history      {&quot;signal&quot;: &quot;bot_review_share&quot;}                           facts 9
+  7  model                                                                              facts 0
+  8  tool  submit_report       an object of 5173 characters                             facts 0</pre>
+<p class="label">real output · the same report, rendered</p>
+<pre class="out">astral-sh/uv 2026-11-10..2026-11-24: claude-opus-5-5, prompt version 4
+
+summary:
+  The median wait for a first review from a person was 20.75 hours, against a usual 1.76 hours. Over the same period, bots wrote 84% of all reviews, against a usual 5%. The bot share was already rising in the two periods before this one (43% and then 50%), so this looks like a continuing climb rather than a one-period spike. Pull requests opened, merges, reviews done and active reviewers were all within their usual range. 13 pull requests are still waiting for a first review.
+
+likely cause: bots_reviewed_instead
+checks:
+  bots_reviewed_instead        supported
+  more_prs_arrived             ruled_out
+  less_review_done             ruled_out
+  one_reviewer_stepped_back    ruled_out
+  mix_shifted                  ruled_out
+  one_group_got_slower         still_possible
+  team_did_less_overall        ruled_out
+  sample_too_small             ruled_out
+
+confidence: 45%: of 9 bench reports with similar evidence, 4 named the planted cause. The bench uses planted problems, which are simpler than real ones.
+run: 2 model turns, 5 tool reads, 1 report submitted, 0 repairs, $0.136, 27.293 s
+evidence items: 20</pre>
+<ul class="plain">
+  <li>It supports one cause, <code>bots_reviewed_instead</code>, and rules out six.</li>
+  <li>It leaves one cause, <code>one_group_got_slower</code>, as still possible.</li>
+  <li>The run cost $0.136 and took 27.3 s. The checker passed it the first time, so it needed no repair turn.</li>
+</ul></template>
+<template id="deep-check"><h4>The checker, and one cause rule</h4><p class="label">pseudocode · src/review_health/agent/checker.py and causes.py</p>
+<pre class="code pseudo">check(report, ledger):
+    errors = sentence and action counts out of range
+    for each text field:
+        a digit outside a placeholder            -> error
+        a unit right after a placeholder         -> error
+        a fact ID that is not in the ledger      -> error
+    for each check:
+        "supported" and no cited fact shows the cause      -> error
+        "ruled_out" and a cause signal is not cited usual  -> error
+    likely_cause is not "none" and no check supports it -> error
+    return errors
+
+bots_reviewed_instead.shows(fact):
+    fact is bot_review_share for the whole period,
+    and its status is "unusual", and its direction is "up"</pre>
+
+<p>Here the checker reads the real stored report, then two broken copies of it:</p>
+<p class="label">real output · the checker on the demo's stored report</p>
+<pre class="out">check(the stored report, its cited facts): []
+
+The same report with the summary &#x27;The wait rose to 20.75 hours.&#x27;:
+  summary has a digit outside a placeholder. Write each number as {{fact:ID}}.
+
+The same report with checks[1] (more_prs_arrived) turned to supported:
+  checks[1] says more_prs_arrived is supported, but no fact it cites shows: prs_opened unusual and up.
+
+confidence key: strength = strong (strong when the cited cause&#x27;s |score| &gt;= 2 x 5.0)
+lookup: 0.4545
+note: 45%: of 9 bench reports with similar evidence, 4 named the planted cause. The bench uses planted problems, which are simpler than real ones.</pre>
+<ul class="plain">
+  <li>The real report passes with no error.</li>
+  <li>The checker refuses a digit typed into the summary. It also refuses a <code>supported</code> verdict whose facts do not show the
+  cause.</li>
+  <li>The checker reads numbers, IDs and verdicts. It does not read meaning: a placeholder in the wrong sentence
+  passes.</li>
+</ul></template>
+<template id="deep-caps"><h4>Caps, the repair turn and the template</h4><p>Caps stop a run that goes on too long or costs too much. All live in <code>config/review_health.toml</code>.</p>
+<table>
+  <tr><th>cap</th><th>value</th></tr>
+  <tr><td>model turns per run</td><td class="num">12</td></tr>
+  <tr><td>tool calls before the report</td><td class="num">8</td></tr>
+  <tr><td>seconds per run</td><td class="num">90</td></tr>
+  <tr><td>dollars per run</td><td class="num">1.00</td></tr>
+  <tr><td>dollars over every run in the store</td><td class="num">5.00</td></tr>
+</table>
+<p>A cap that is hit ends the run with a template that names the cap. A report that fails the checker gets one repair
+turn, with the errors as the message. A second fail also ends in a template.</p><h4>The loop</h4><p class="label">pseudocode · src/review_health/agent/investigator.py</p>
+<pre class="code pseudo">investigate(repo, period):
+    if no model key: return template("no_model_key")
+    finding = the finding of the period
+    ledger  = the finding's facts, from "the first message"
+    messages = [first message]              # the system prompt is fixed
+    repaired = false
+    loop:
+        if a cap is hit: return template(that cap)
+        reply = model.turn(prompt, tools, messages)  # the meter adds cost
+        for call in reply.tool_calls:
+            if call is submit_report:
+                errors = check(call.report, ledger)
+                if not errors: return render(call.report)  # fills numbers
+                if repaired: return template("checker_failed_twice")
+                send the errors back; repaired = true  # one repair
+            else:
+                facts = run the tool
+                ledger.add(facts, step, tool)
+                send the facts back</pre>
+
+<p>A template report is the report that code writes from a fixed form when no model can answer. It names no cause,
+lists the unusual signals, and says why no model wrote it. A run always ends with a report: a model's or a
+template.</p></template>
+<template id="deep-insight"><h4>Confidence: a lookup, and the bench found it weak</h4><p>The model never sets its own confidence. Code looks the figure up in a table that the bench fitted. The figure
+means one thing: of bench reports with similar evidence, this share named the right cause.</p>
+
+
+
+<p class="label">pseudocode · src/review_health/agent/confidence.py</p>
+<pre class="code pseudo">strength(report, facts):
+    if likely_cause is "none": return "no_cause"
+    s = the largest |score| among cited facts that show the cause
+    return "strong" if s >= 2 x 5.0 else "weak"
+
+lookup(model, prompt_version, report, facts):
+    table = config/confidence.json for this model and prompt version
+    if none:     return null, "Not calibrated: no bench table covers ..."
+    bin = table[strength(report, facts)]
+    return bin.confidence, "45%: of 9 bench reports with similar ..."</pre>
+
+<p>The bench fitted the table on its 30 tuning runs of <code>claude-opus-5-5</code>. Adding one to the right count and
+two to the runs keeps a small bin away from 0% and 100%.</p>
+<p class="label">real output · the fitted table</p>
+<pre class="out">config/confidence.json: key strength, threshold 5.0, for claude-opus-5-5 prompt 4
+
+bin        tuning runs  right  confidence
+no_cause            12      7      0.5714
+strong               9      4      0.4545
+weak                 9      6      0.6364
+
+base rate (share right over all tuning runs): 0.5667</pre><h4>Why the figure is weak</h4><p>The bench checked the table on runs it had never seen, the held-out runs. A reliability table puts each bin's
+stated figure beside the share that was really right. The Brier score is the mean squared gap between a figure and
+the outcome. The outcome is 1 for right and 0 for wrong. Lower is better.</p>
+<p class="label">real output · the table on the held-out runs</p>
+<pre class="out">The held-out runs of claude-opus-5-5, from `bench score --set held-out`:
+  confidence, by the key in config/confidence.json: bin, stated, observed share right
+    no_cause  0.5714  0.36 (4/11) [0.09, 0.64]
+    strong    0.4545  0.62 (8/13) [0.38, 0.85]
+    weak      0.6364  0.54 (7/13) [0.31, 0.77]
+  Brier score 0.265 [0.239, 0.288]; a constant forecast at the tuning share right: 0.253 [0.235, 0.271]. Lower is better.</pre>
+<ul class="plain">
+  <li>Each bin holds only 9 to 12 tuning runs, too few to sort reports.</li>
+  <li>The fit gives strong evidence a lower figure than weak evidence. Held out, strong was right more often.</li>
+  <li>The table scores 0.265. A constant figure for every report scores 0.253, which is better.</li>
+</ul>
+<p>So the demo report shows 45% on the clearest case of all, a bot share at 15.85. That figure comes from a bin of 9
+runs, not from this case. The page prints the note word for word, and the README says the figure is weak. What the
+figure should become is open.</p><h4>The server writes every number's text</h4><p>Each fact in a reply carries <code>shown</code>: the strings that the renderer writes for it. For the demo's
+headline, the reply holds <code>"fact": "20.75 hours"</code>, <code>"center": "1.76 hours"</code> and
+<code>"score": "18.99"</code>. The page puts these strings on screen and formats no fact itself. So the page and the
+report's text always agree, because one function writes both.</p></template>
+<template id="deep-snapshots"><p>Real history has no answer key. Nobody wrote down why a period was slow. So the bench makes its own: it plants one
+known problem into a quiet stretch of real history. Then it asks whether the service finds the problem and names the
+planted cause.</p><h4>Snapshots, plants and quiet periods</h4><p>A snapshot is one year of a repository's pull requests, reviews and issues in one file. Each login becomes a
+pseudonym such as <code>user-0001</code>, so the file holds no real login. A plant is a small function that changes the
+history of one period in a known way.</p>
+<p class="label">pseudocode · src/review_health/bench/plants.py</p>
+<pre class="code pseudo">slowdown(k):          every wait for a first review in the period x k
+reviewer_out:         the top reviewer's reviews in the period removed
+reviews_dropped(s):   a share s of the period's reviews by people removed
+bots_took_over(s):    a share s of the reviews by people turned into a bot's
+group_slowed(split, group, k):  one group's waits x k
+sample_shrunk(keep):  only `keep` pull requests of the period kept
+none:                 nothing changed: the control</pre>
+<p class="label">real output · each plant on one real period of astral-sh/uv</p>
+<pre class="out">astral-sh/uv, 2026-06-22..2026-07-06: one period, each plant of its cases in the tuning list
+
+plant           settings                                signal it moves                    before    after  status after
+slowdown        k=1.5                                   median_first_review_wait_hours     5.7783   8.6675  unusual
+slowdown        k=2.0                                   median_first_review_wait_hours     5.7783  11.5567  unusual
+slowdown        k=3.0                                   median_first_review_wait_hours     5.7783   17.335  unusual
+reviewer_out    -                                       reviews_done                           70       44  usual
+reviews_dropped share=0.6                               reviews_done                           70       38  usual
+bots_took_over  share=0.7                               bot_review_share                   0.0149    0.703  unusual
+group_slowed    split=size_band, group=s, k=3.0         the wait of s                      0.9557   2.8671  (a group)
+group_slowed    split=kind, group=touches_tests, k=3.0  the wait of touches_tests          5.7783   17.335  (a group)
+sample_shrunk   keep=6                                  median_first_review_wait_hours     5.7783   5.7814  too_few
+none            -                                       median_first_review_wait_hours     5.7783   5.7783  usual</pre>
+<p>A quiet period has no unusual signal before the plant. So whatever the service finds there, the plant put it
+there. Each plant goes into each quiet period. That gives 227 cases on the three tuning repositories and 380 on the
+three held-out ones.</p><h4>The freeze</h4><p>The tuning set is where the bench may choose values. The bench scores the held-out set once, after it fixes every value.
+To freeze means to commit <code>frozen = true</code> in <code>bench/bench.toml</code>. After that, the held-out set
+opens and the tuning command refuses to run.</p></template>
+<template id="deep-plant"><h4>Snapshots, plants and quiet periods</h4><p>A snapshot is one year of a repository's pull requests, reviews and issues in one file. Each login becomes a
+pseudonym such as <code>user-0001</code>, so the file holds no real login. A plant is a small function that changes the
+history of one period in a known way.</p>
+<p class="label">pseudocode · src/review_health/bench/plants.py</p>
+<pre class="code pseudo">slowdown(k):          every wait for a first review in the period x k
+reviewer_out:         the top reviewer's reviews in the period removed
+reviews_dropped(s):   a share s of the period's reviews by people removed
+bots_took_over(s):    a share s of the reviews by people turned into a bot's
+group_slowed(split, group, k):  one group's waits x k
+sample_shrunk(keep):  only `keep` pull requests of the period kept
+none:                 nothing changed: the control</pre>
+<p class="label">real output · each plant on one real period of astral-sh/uv</p>
+<pre class="out">astral-sh/uv, 2026-06-22..2026-07-06: one period, each plant of its cases in the tuning list
+
+plant           settings                                signal it moves                    before    after  status after
+slowdown        k=1.5                                   median_first_review_wait_hours     5.7783   8.6675  unusual
+slowdown        k=2.0                                   median_first_review_wait_hours     5.7783  11.5567  unusual
+slowdown        k=3.0                                   median_first_review_wait_hours     5.7783   17.335  unusual
+reviewer_out    -                                       reviews_done                           70       44  usual
+reviews_dropped share=0.6                               reviews_done                           70       38  usual
+bots_took_over  share=0.7                               bot_review_share                   0.0149    0.703  unusual
+group_slowed    split=size_band, group=s, k=3.0         the wait of s                      0.9557   2.8671  (a group)
+group_slowed    split=kind, group=touches_tests, k=3.0  the wait of touches_tests          5.7783   17.335  (a group)
+sample_shrunk   keep=6                                  median_first_review_wait_hours     5.7783   5.7814  too_few
+none            -                                       median_first_review_wait_hours     5.7783   5.7783  usual</pre>
+<p>A quiet period has no unusual signal before the plant. So whatever the service finds there, the plant put it
+there. Each plant goes into each quiet period. That gives 227 cases on the three tuning repositories and 380 on the
+three held-out ones.</p></template>
+<template id="deep-layers"><h4>The three layers</h4><p class="label">pseudocode · src/review_health/bench/detection.py, support.py, scores.py</p>
+<pre class="code pseudo">layer 1, the detector:
+    flagged(case) = the headline wait is unusual and up
+    flag rate     = share of real periods, nothing planted, that are flagged
+    recall at k   = share of slowdown(k) cases that are flagged
+
+layer 2, the cause rules, with no model:
+    ledger = every fact any tool could return for the case
+    allowed = the causes whose rule passes on that ledger
+    score: is the planted cause allowed? is another allowed too?
+    restraint: in none and slowdown cases, is no cause allowed?
+
+layer 3, the agent, from stored paid runs:
+    cause match = flagged cases whose report names the plant
+    end to end  = share of planted cases that are flagged x cause match
+    first try   = reports that passed the checker at once</pre>
+
+<p>Each share comes with a 90% bootstrap interval. That is the range the share stays in when code redraws the cases
+at random. Cases of one repository are not independent, so each interval is too narrow.</p><h4>The results</h4><p class="label">real output · make bench, selected rows (data/bench-check/bench-table.txt)</p>
+<pre class="out">score                                    tune                 held-out
+layer1/flag_rate                         0.10 (5/48)          0.02 (1/48)
+layer1/recall_at_3x                      0.16 (4/25)          0.47 (18/38)
+layer2/slowdown/restraint                0.56 (5/9)           0.26 (7/27)
+layer2/reviewer_out/supportable          0.00 (0/4)           0.00 (0/3)
+layer2/reviews_dropped/supportable       0.00 (0/5)           0.21 (4/19)
+layer2/bots_took_over/supportable        1.00 (5/5)           1.00 (27/27)
+layer3/claude-opus-5-5 4/cause_match     0.31 (5/16)          0.52 (11/21)
+layer3/claude-opus-5-5 4/restraint       0.86 (12/14)         0.50 (8/16)
+layer3/claude-opus-5-5 4/end_to_end      0.05 (16/102 x 5/16) 0.16 (58/190 x 11/21)
+layer3/claude-opus-5-5 4/first_try       0.80 (24/30)         0.78 (29/37)</pre>
+
+<p>The bench ran three models on the held-out set with the same prompt. The default model is
+<code>claude-opus-5-5</code>; the choice is still open.</p>
+<p class="label">real output · three models, held out</p>
+<pre class="out">held-out, prompt 4    cause match               restraint                 first try                 cost per run, median
+claude-opus-5-5       0.52 (11/21)              0.50 (8/16)               0.78 (29/37)              $0.124
+claude-sonnet-5-5     0.48 (10/21)              0.75 (12/16)              0.49 (18/37)              $0.0354
+claude-haiku-5-5      0.48 (10/21)              0.69 (11/16)              0.24 (9/37)               $0.00526</pre>
+<p>All 161 stored runs cost $13.97 in all. The cheaper models match the cause about as often, at a fraction of the
+cost. But they pass the checker less often on the first try.</p><h4>Why the results are weak</h4><ol>
+  <li><strong>The detector misses many slowdowns.</strong> Held out, it flags 18 of 38 tripled waits; on the tuning
+  set, 4 of 25. The plant triples the period's own wait, but the score compares with the past. In 5 of 25 tuning
+  cases, the tripled wait is still below the usual level. Of the 25, 13 stay usual, 5 have too few items and 3 are
+  borderline.</li>
+  <li><strong>One rule lets a wrong cause through.</strong> In a uniform slowdown, one group with a wide past can stay
+  usual while another rises. The rule then allows <code>one_group_got_slower</code>: in 20 of 27 held-out slowdowns.</li>
+  <li><strong>The rules cannot see a reviewer's drop.</strong> The planted cause passes in 0 of 7
+  <code>reviewer_out</code> cases and 4 of 24 <code>reviews_dropped</code> cases. A top reviewer's count swings too
+  much between periods.</li>
+  <li><strong>So the agent inherits both.</strong> Over both sets, <code>claude-opus-5-5</code> is wrong in 31 of 67
+  first runs. 16 name <code>one_group_got_slower</code>, and 12 name no cause where the bench planted one.</li>
+  <li><strong>The threshold rule ignored recall,</strong> and the confidence table loses to a constant.</li>
+</ol>
+<p class="label">real output · where the agent's wrong answers come from</p>
+<pre class="out">claude-opus-5-5, first runs on both sets: 67
+  right: 36
+  wrong: 31
+    16  named one_group_got_slower
+    12  named none, but a cause was planted
+     1  named one_reviewer_stepped_back, planted bots_reviewed_instead
+     1  named less_review_done, planted bots_reviewed_instead
+     1  named team_did_less_overall, planted sample_too_small</pre></template>
+<template id="deep-judge"><h4>The plan for the judge</h4>
+<p>The bench grades one label today: the cause. It does not grade the explanation, and the explanation is what a reader acts on. A second model, the judge, will grade each report on a short rubric.</p>
+<table><tr><th>Rubric line</th><th>What the judge checks</th></tr>
+<tr><td>Grounded</td><td>Every claim rests on a cited fact.</td></tr>
+<tr><td>Reasoned</td><td>The cause follows from the evidence, and is not just stated.</td></tr>
+<tr><td>Honest</td><td>The report says what it does not know.</td></tr>
+<tr><td>Actionable</td><td>Each action follows from the finding.</td></tr>
+<tr><td>Clear</td><td>A busy reader gets the point in the first two sentences.</td></tr></table>
+<h4>The judge is tested first</h4>
+<p>An untested judge is one more unmeasured model. So two tests come before any score is shown.</p>
+<ul class="plain"><li>Broken reports: we take real reports and break them in known ways, such as a number in the wrong sentence, or a cause that its facts do not show. We count how many faults the judge catches.</li>
+<li>Human labels: a person grades about 20 reports on the same rubric. We report how often the judge agrees.</li></ul>
+<p class="label">status · pending: neither test has run yet</p><h4>What is weak, and what comes next</h4><p>This is the ranked list from <code>NOTES.md</code>, each item with the bench count behind it.</p>
+<ol>
+  <li><strong>Tighten the rule for <code>one_group_got_slower</code>.</strong> 16 of the 31 wrong answers name it. In
+  held-out slowdowns, the rules allow it in 20 of 27 cases.</li>
+  <li><strong>Let the cause rules see a reviewer's drop.</strong> The planted cause passes in 0 of 7
+  <code>reviewer_out</code> cases and 4 of 24 <code>reviews_dropped</code> cases. 8 of the 12 answers that name no
+  cause come from these two plants.</li>
+  <li><strong>Put recall into the threshold rule.</strong> It chose 5.0 over 3.5 for one period of 48. Meanwhile, recall at
+  3 times fell from 11 of 42 to 7 of 43.</li>
+  <li><strong>Plant a slowdown against the baseline.</strong> The plant multiplies the period's own wait, but the
+  detector compares with the past. A fair score also plants k times the usual level.</li>
+  <li><strong>Make <code>reviews_dropped</code> drop what the signal counts.</strong> It removes reviews, but
+  <code>reviews_done</code> counts reviewer and pull request pairs.</li>
+</ol>
+<p>Other known limits: a sync has no resume, and a rate limit ends it. After a change to the bot list, a store keeps
+the old person-or-bot flag until a full sync. A full sync means: delete the store, and sync again.</p></template>
+<template id="deep-gate"><h4>The gate</h4><p>The baseline file holds all 56 bench scores as they stand. <code>make gate</code> measures them again and fails
+when one is worse by more than 0.02. For a flag rate, a rise counts as worse. The gate keeps a later change from
+lowering a score; it does not make a weak score good.</p><h4>The checks</h4><table>
+  <tr><th>command</th><th>what it proves</th><th>result on 2026-12-10</th></tr>
+  <tr><td><code>make test</code></td><td>the tests, with no network, token or key</td><td>223 passed</td></tr>
+  <tr><td><code>make lint</code></td><td>ruff, ruff format, and mypy in strict mode</td><td>all pass</td></tr>
+  <tr><td><code>make bench</code></td><td>every bench score, again, from the snapshots and stored runs</td><td>33 score
+  rows in 1 min 52 s</td></tr>
+  <tr><td><code>make gate</code></td><td>no score fell below the baseline by more than 0.02</td><td>56 scores: none
+  fell</td></tr>
+</table></template>
+<!-- deep:end -->
+<script type="module" src="/static/js/how.js"></script>
+</body>
+</html>
