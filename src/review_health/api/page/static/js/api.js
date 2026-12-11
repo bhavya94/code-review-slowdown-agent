@@ -36,3 +36,21 @@ export function errorOf(reply) {
     : `The service replied ${reply.status}.`;
   return { code: "no_reply", message, details: {} };
 }
+
+/** A reply that failed, as an error to throw: `failed.error` holds the service's error. */
+export class Failed extends Error {
+  constructor(reply) {
+    const error = errorOf(reply);
+    super(error.message);
+    this.error = error;
+  }
+}
+
+/** A 2xx reply as `{status, body}`, or a thrown `Failed`. */
+export async function get(path, method = "GET") {
+  const reply = await call(path, method);
+  if (reply.status < 200 || reply.status > 299) throw new Failed(reply);
+  return reply;
+}
+
+export const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

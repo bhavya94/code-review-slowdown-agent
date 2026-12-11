@@ -21,8 +21,8 @@ lint: ## check with ruff, ruff format and mypy (strict)
 	uv run ruff format --check .
 	uv run mypy
 
-serve: ## serve the API and the page on the store that the TOML file names
-	uv run review-health serve
+serve: ## serve the API and the page on the store that the TOML file names, with the secrets in .env if it exists
+	uv run $(if $(wildcard .env),--env-file .env) review-health serve
 
 bench: ## print every bench score as one table: no token, no key, about two minutes
 	uv run review-health bench table

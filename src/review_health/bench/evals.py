@@ -45,8 +45,11 @@ def read(path: Path = EVALS) -> dict[str, Any] | None:
 
 
 def shown(summary: dict[str, Any]) -> dict[str, Any]:
-    """The reply: each figure as the text the page shows, such as `18 of 38`. The judge and the ablation are to come."""
+    """The reply: each figure as the text the page shows, such as `18 of 38`. The judge and the ablation are to come.
+    `weak` says what is weak in plain words: the detector's misses come from the same counts, and the confidence line
+    is the held-out finding of NOTES.md, where its Brier score is no better than a constant forecast's."""
     detector = summary["detector"]
+    hits, n = detector["flagged"]
     return {
         "set": summary["set"],
         "prompt_version": summary["prompt_version"],
@@ -58,6 +61,8 @@ def shown(summary: dict[str, Any]) -> dict[str, Any]:
         "runs": {"count": str(summary["runs"]["count"]), "cost": f"${summary['runs']['cost_usd']:.2f}"},
         "judge": {"status": "pending"},
         "ablation": {"status": "pending"},
+        "weak": [f"The detector misses {n - hits} of {n} planted slowdowns of {SLOWDOWN:g} times.",
+                 "The confidence figure did no better than one fixed number."],
     }  # fmt: skip
 
 

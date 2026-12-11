@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from review_health.agent.render import shown_in_evidence
+from review_health.agent.render import shown, shown_in_evidence, thousands
 from review_health.api.errors import ApiError
 from review_health.api.finding_routes import From, To, not_covered, period_of
 from review_health.api.sync_routes import repo_name
@@ -63,6 +63,9 @@ async def _body(request: Request, run: Investigation) -> dict[str, Any]:
     report = json.loads(run.report) if run.report else None
     for item in report["evidence"] if report else []:
         item["shown"] = shown_in_evidence(item)  # the renderer's own strings, so a page formats no number
+    if report:
+        report["run"]["shown"] = _run_shown(report["run"])
+        report["shown"] = {} if report["confidence"] is None else {"confidence": shown(report["confidence"], "share")}
     body["report"] = report
     body["steps"] = [_step(step) for step in steps]
     said: list[TranscriptEntry] = await request.app.state.store.read_transcript(run.id)
@@ -73,7 +76,15 @@ async def _body(request: Request, run: Investigation) -> dict[str, Any]:
     return body
 
 
+def _run_shown(run: dict[str, Any]) -> dict[str, str]:
+    """The run's figures as text: its time, its cost, its counts of turns and calls, and its tokens."""
+    counts = {name: str(run[name]) for name in ("model_turns", "read_tool_calls", "submissions", "repairs")}
+    tokens = {name: thousands(run[name]) for name in ("input_tokens", "output_tokens")}
+    return {"seconds": f"{run['wall_seconds']:.1f} s", "cost": f"${run['cost_usd']:.3f}"} | counts | tokens
+
+
 def _step(step: StepRecord) -> dict[str, Any]:
     body = vars(step) | {"input": json.loads(step.input) if step.input else None, "fact_ids": json.loads(step.fact_ids)}
+    body["shown"] = {"seconds": f"{step.seconds:.1f} s", "facts": str(len(body["fact_ids"]))}
     del body["investigation_id"]
     return body

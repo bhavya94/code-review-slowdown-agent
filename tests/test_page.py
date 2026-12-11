@@ -17,12 +17,11 @@ TYPES = {".js": {"text/javascript", "application/javascript"}, ".css": {"text/cs
          ".woff2": {"font/woff2"}, ".txt": {"text/plain"}}  # fmt: skip
 CODE = {".html", ".js", ".css", ".svg"}  # what a browser reads for the page; a licence text is not one of them
 UNSAFE = re.compile(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write")
+# A script sets a style through the CSSOM's setProperty only, never as a style attribute, which the policy blocks.
+STYLE_ATTRIBUTE = re.compile(r"""setAttribute\(\s*["']style|\.style\s*=[^=]|cssText|\bstyle:""")
 URL = re.compile(r"\bhttps?://[^\s\"'`)<>]*")
 VERSION = static_version(PAGE / "static")
-ALLOWED = {
-    "https://github.com/",  # the template of a link to a pull request: the page builds the rest from a checked name
-    "http://www.w3.org/2000/svg",  # the SVG namespace name: no request goes to it
-}
+ALLOWED = {"http://www.w3.org/2000/svg"}  # the SVG namespace name: no request goes to it
 
 
 @asynccontextmanager
@@ -63,13 +62,15 @@ def test_no_script_parses_text_as_markup() -> None:
     scripts = {path.name: path.read_text() for path in STATIC if path.suffix == ".js"}
     assert "main.js" in scripts
     assert {name: UNSAFE.findall(text) for name, text in scripts.items() if UNSAFE.search(text)} == {}
+    assert {name: STYLE_ATTRIBUTE.findall(text) for name, text in scripts.items() if STYLE_ATTRIBUTE.search(text)} == {}
 
 
 def test_the_page_loads_nothing_from_another_origin_and_runs_no_inline_code() -> None:
     html = (PAGE / "index.html").read_text()
     files = {path: path.read_text() for path in [PAGE / "index.html", *STATIC] if path.suffix in CODE}
     assert {path.name: found for path, text in files.items() if (found := set(URL.findall(text)) - ALLOWED)} == {}
-    assert re.findall(r'(?:src|href)="(?!/static/)[^"]*"', html) == []  # nor a protocol-relative //host
+    assert re.findall(r'<(?!a\s)[^>]*\b(?:src|href)="(?!/static/)[^"]*"', html) == []  # nor a protocol-relative //host
+    assert set(re.findall(r'<a\s[^>]*\bhref="([^"]*)"', html)) == {"/", "/how"}  # links to this service's pages
     assert re.findall(r"<script(?![^>]*\bsrc=)|<style|\sstyle=|\son[a-z]+=", html) == []
     assert [path.name for path, text in files.items() if "@import" in text] == []
     # The one url() kind is a font file beside its style sheet, so it is served under the same versioned path.

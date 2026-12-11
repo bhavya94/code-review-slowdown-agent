@@ -50,6 +50,25 @@ async def test_the_demo_marks_the_period_and_returns_the_stored_report_with_its_
     assert all(tools[item["step"]] == item["tool"] and item["shown"]["fact"] for item in evidence.values())
 
 
+async def test_the_page_gets_every_figure_of_the_finding_and_the_run_as_text(demo_db: Path) -> None:
+    app = create_app(replace(Settings.load({}), database_path=demo_db))
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://service") as client:
+            finding = (await client.get("/v1/repos/astral-sh/uv/review-health", params=PERIOD)).json()
+            runs = (await client.get("/v1/repos/astral-sh/uv/review-health/investigations", params=PERIOD)).json()
+            stored = (await client.get(runs[0]["link"])).json()
+    assert finding["shown"] == {"still_waiting_for_first_review": "13", "still_open": "15", "unusual": "2",
+                                "pull_requests": "5,187", "reviews": "8,533"}  # fmt: skip
+    report = stored["report"]
+    assert report["run"]["shown"] == {"seconds": "29.1 s", "cost": "$0.136", "model_turns": "2",
+                                      "read_tool_calls": "5", "submissions": "1", "repairs": "0",
+                                      "input_tokens": "12,877", "output_tokens": "3,246"}  # fmt: skip
+    assert (report["confidence"], report["shown"]) == (0.4545, {"confidence": "45%"})
+    assert [step["shown"] for step in stored["steps"]][:2] == [{"seconds": "7.7 s", "facts": "0"},
+                                                               {"seconds": "0.1 s", "facts": "6"}]  # fmt: skip
+    assert all(step["shown"]["facts"] == str(len(step["fact_ids"])) for step in stored["steps"])
+
+
 async def test_after_the_button_with_no_key_the_list_still_marks_the_report_that_a_model_wrote(demo_db: Path) -> None:
     app = create_app(replace(Settings.load({}), database_path=demo_db))
     path = "/v1/repos/astral-sh/uv/review-health/investigations"

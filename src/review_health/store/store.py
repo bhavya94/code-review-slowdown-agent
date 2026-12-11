@@ -126,6 +126,16 @@ class Store:
         states = await self._select(SyncState, "repo = ?", (repo,))
         return states[0] if states else None
 
+    async def read_finished_syncs(self) -> list[SyncState]:
+        """The sync state of every repository whose sync has finished once, by name."""
+        return await self._select(SyncState, "synced_through IS NOT NULL ORDER BY repo", ())
+
+    async def count[R: Row](self, kind: type[R], repo: str) -> int:
+        """How many records of one kind the store holds for one repository."""
+        async with self._db.execute(f"SELECT COUNT(*) FROM {kind.table} WHERE repo = ?", (repo,)) as cursor:
+            row = await cursor.fetchone()
+        return int(row[0]) if row else 0
+
     async def read_investigation(self, investigation_id: str) -> Investigation | None:
         found = await self._select(Investigation, "id = ?", (investigation_id,))
         return found[0] if found else None
