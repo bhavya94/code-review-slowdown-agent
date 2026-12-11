@@ -18,9 +18,9 @@ from review_health.agent.prompt import PROMPT, PROMPT_VERSION, first_facts, firs
 from review_health.agent.render import render
 from review_health.agent.report import Report
 from review_health.agent.template import template_report
-from review_health.agent.tools import SPECS, ToolResult, Tools
+from review_health.agent.tools import ToolResult, Tools
 from review_health.config import AgentRules
-from review_health.finding.facts import JudgedFact
+from review_health.finding.facts import Fact, JudgedFact
 from review_health.finding.service import Finding
 from review_health.signals.periods import Period
 
@@ -52,14 +52,16 @@ class Investigator:
     """Owns the loop and the caps of one run. `model` is None when no model key is set: the run gives a template.
 
     `on_step` is awaited with each step as it happens, so a caller can save it. `confidence` is the bench's table;
-    with none, or with no row for the model and prompt version, a report's confidence stays null.
+    with none, or with no row for the model and prompt version, a report's confidence stays null. `prompt` is the
+    system prompt: the product's, unless a bench arm swaps its lines about tools. The model gets `tools.specs`.
     """
 
     def __init__(self, model: ModelClient | None, tools: Tools, rules: AgentRules, meter: CostMeter,
                  on_step: Callable[[Step], Awaitable[None]] | None = None,
-                 confidence: ConfidenceTable | None = None) -> None:  # fmt: skip
+                 confidence: ConfidenceTable | None = None, prompt: str = PROMPT) -> None:  # fmt: skip
         self._model = model
         self._confidence = confidence
+        self._prompt = prompt
         self._tools = tools
         self._rules = rules
         self._meter = meter
@@ -68,16 +70,22 @@ class Investigator:
         self.checker_errors: list[list[str]] = []
         self.read_tool_calls = 0  # each counts against the cap: a bad call too, a call refused at the cap not
 
-    async def run(self, finding: Finding, period: Period) -> dict[str, Any]:
-        """Investigate the finding and return the saved report: text, confidence, evidence and the run record."""
+    async def run(self, finding: Finding, period: Period,
+                  opening: tuple[list[Fact], str] | None = None) -> dict[str, Any]:  # fmt: skip
+        """Investigate the finding and return the saved report: text, confidence, evidence and the run record.
+
+        `opening` is the facts of the first message and its text. None is the product's: the finding alone."""
         started = time.monotonic()
-        facts = first_facts(finding, period)
+        if opening is None:
+            facts = first_facts(finding, period)
+            opening = facts, first_message(finding, facts)
+        facts, first = opening
         self._tools.ledger.add(facts, step=0, tool="first_message")
         outcome: Report | str = "no_model_key"
         if self._model is not None:
             try:
                 async with asyncio.timeout(self._rules.max_seconds):
-                    outcome = await self._loop(self._model, first_message(finding, facts))
+                    outcome = await self._loop(self._model, first)
             except CapHit as hit:
                 outcome = hit.cap
             except TimeoutError:
@@ -150,7 +158,8 @@ class Investigator:
 
     async def _turn(self, model: ModelClient, messages: list[Any]) -> ModelReply:
         started = time.monotonic()
-        reply = await model.turn(PROMPT.replace("MAX_TOOL_CALLS", str(self._rules.max_tool_calls)), SPECS, messages)
+        system = self._prompt.replace("MAX_TOOL_CALLS", str(self._rules.max_tool_calls))
+        reply = await model.turn(system, self._tools.specs, messages)
         self._meter.add(reply.usage)
         calls = [{"tool": call.name, "input": call.input} for call in reply.calls]
         await self._step("model", started, usage=reply.usage, transcript={"text": reply.text, "calls": calls})
