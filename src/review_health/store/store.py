@@ -2,7 +2,7 @@
 
 import asyncio
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Self
@@ -82,6 +82,14 @@ class Store:
         """Pull requests that were open at some time in [start, end)."""
         return await self._select(PullRequest, OPEN_IN_RANGE, (repo, to_text(end), to_text(start)))
 
+    async def read_pull_requests_numbered(self, repo: str, numbers: Iterable[int]) -> list[PullRequest]:
+        """The pull requests with these numbers, such as those of reviews read by time."""
+        wanted = sorted(numbers)
+        if not wanted:
+            return []
+        where = f"repo = ? AND number IN ({', '.join('?' for _ in wanted)}) ORDER BY number"
+        return await self._select(PullRequest, where, (repo, *wanted))
+
     async def read_issues(self, repo: str, start: datetime, end: datetime) -> list[Issue]:
         """Issues that were open at some time in [start, end)."""
         return await self._select(Issue, OPEN_IN_RANGE, (repo, to_text(end), to_text(start)))
@@ -96,6 +104,6 @@ class Store:
         states = await self._select(SyncState, "repo = ?", (repo,))
         return states[0] if states else None
 
-    async def _select[R: Row](self, kind: type[R], where: str, params: tuple[str, ...]) -> list[R]:
+    async def _select[R: Row](self, kind: type[R], where: str, params: tuple[str | int, ...]) -> list[R]:
         async with self._db.execute(f"SELECT * FROM {kind.table} WHERE {where}", params) as cursor:
             return [kind.from_row(row) for row in await cursor.fetchall()]
