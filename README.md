@@ -190,7 +190,7 @@ someone else and can do nothing about it. So a slowdown there is the one a team 
 
 | Rule | How it works |
 |---|---|
-| Period | `[from, to)` in UTC dates, 7 to 31 days long. The baseline is the 8 periods of that length before it. |
+| Period | `[from, to)` in UTC dates, 7 to 31 days long. The baseline is the 8 periods of that length before it. So a first sync of the default 150 days covers a period of up to 16 days that ends at the sync. For a longer or older one, the refusal says how many days of history to sync. |
 | A person | Not a deleted account, not a Bot account, no login ending in `[bot]`, and not in the TOML bot list. |
 | Eligible pull request | By a person, not a draft now, and opened for review. |
 | Opened for review | The ready-for-review time if it opened as a draft; otherwise its creation time. |

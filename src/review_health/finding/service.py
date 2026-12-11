@@ -1,7 +1,7 @@
 """The finding service: the 13 signals for a period, each judged against its 8 baseline periods."""
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from review_health.config import DetectorRules
 from review_health.finding.breakdown import breakdown
@@ -68,6 +68,14 @@ class PullRequestRow:
 
 def _hours(start: datetime | None, end: datetime | None) -> float | None:
     return round(hours(start, end), 2) if start and end else None
+
+
+def _more_history(repo: str, first: Period) -> str:
+    """What to do when the request starts before the store's history: the days that a first sync today needs."""
+    days = (datetime.now(UTC) - first.start_at).days + 1
+    return (f" A first sync today needs {days} days of history to reach {first.start}, and a later sync keeps the "
+            f"start that the first one set. So sync into a new store: `review-health --database <new file> sync "
+            f"{repo} --history-days {days}`, or set `history_days` in the TOML file.")  # fmt: skip
 
 
 def judge_period(
@@ -137,8 +145,10 @@ class FindingService:
         covered_from, synced_through, has_issues = await self._finished(repo)
         if covered_from > first.start_at or last.end_at > synced_through:
             covered = f"from {to_text(covered_from)} to {to_text(synced_through)}"
-            message = f"The store covers {repo} {covered}; the request "
-            raise NotCovered(message + f"needs {first.start} to {last.end}.", covered_from, synced_through)
+            message = f"The store covers {repo} {covered}; the request needs {first.start} to {last.end}."
+            if covered_from > first.start_at:
+                message += _more_history(repo, first)
+            raise NotCovered(message, covered_from, synced_through)
         prs = await self._store.read_pull_requests(repo, first.start_at, last.end_at)
         earliest = min([first.start_at, *(pr.created_at for pr in prs)])
         reviews = await self._store.read_reviews(repo, earliest, synced_through + ONE_SECOND)
