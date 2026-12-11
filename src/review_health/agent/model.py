@@ -33,12 +33,14 @@ class ToolCall:
 
 @dataclass(frozen=True)
 class ModelReply:
-    """One model turn. `content` is the assistant message as the model sent it; the next request sends it back."""
+    """One model turn. `content` is the assistant message as the model sent it; the next request sends it back.
+    `text` is the text that the model wrote in it, without its thinking."""
 
     content: list[Any]
     calls: list[ToolCall]
     usage: Usage
     stop_reason: str
+    text: str = ""
 
 
 class ModelError(Exception):
@@ -88,4 +90,4 @@ class FakeModel:
         calls = [ToolCall(f"toolu_{len(self.requests)}_{i}", name, args) for i, (name, args) in enumerate(turn.calls)]
         content: list[Any] = [{"type": "text", "text": turn.text}] if turn.text else []
         content += [{"type": "tool_use", "id": call.id, "name": call.name, "input": call.input} for call in calls]
-        return ModelReply(content, calls, turn.usage, "tool_use" if calls else "end_turn")
+        return ModelReply(content, calls, turn.usage, "tool_use" if calls else "end_turn", turn.text)

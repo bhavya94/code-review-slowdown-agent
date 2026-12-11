@@ -17,7 +17,7 @@ from review_health.agent.confidence import calibrated
 from review_health.agent.model import FakeModel, Turn
 from review_health.api.app import create_app
 from review_health.config import Settings
-from review_health.store.records import Investigation
+from review_health.store.records import Investigation, TranscriptEntry
 from review_health.store.store import Store
 
 START = "/v1/repos/nordlys-labs/tide/review-health/investigations"
@@ -183,3 +183,33 @@ async def test_the_confidence_fields_of_a_stored_report_reach_the_reply_as_writt
     assert (template["confidence"], template["confidence_status"], type(template["confidence_note"])) == (
         None, "not_calibrated", str)  # fmt: skip
     assert {key: stored[key] for key in figure} == figure and stored["confidence_note"].startswith("45%: of 9 bench")
+
+
+async def test_the_transcript_comes_in_step_order_and_holds_no_login(nine_weeks_db: Path) -> None:
+    db = sqlite3.connect(nine_weeks_db)
+    logins = {login for (login,) in db.execute("SELECT author_login FROM pull_requests UNION "
+                                                "SELECT reviewer_login FROM reviews")}  # fmt: skip
+    db.close()
+    model = FakeModel([LOOK_EVERYWHERE, Turn(calls=[("submit_report", REPORT)], text="Done looking.")])
+    async with service(nine_weeks_db, model) as client:
+        done = await finished(client, (await client.post(START, params=WEEK)).json()["id"])
+    transcript, steps = done["transcript"], done["steps"]
+    assert [(entry["number"], entry["kind"], entry["tool"]) for entry in transcript] == [
+        (step["number"], step["kind"], step["tool"]) for step in steps]  # fmt: skip
+    assert [len(entry["calls"]) for entry in transcript if entry["kind"] == "model"] == [3, 1]
+    assert transcript[-2]["text"] == "Done looking."
+    text = json.dumps(transcript)
+    assert logins == {"ana-lima", "ben-osei"} and "reviewer_a" in text  # the reviewer split was read, by label
+    assert [login for login in logins if login in text] == []
+    assert "signature" not in text and "thinking" not in text
+
+
+async def test_a_transcript_entry_saved_after_the_steps_were_read_waits_for_the_next_read(nine_weeks_db: Path) -> None:
+    model = FakeModel([Turn(calls=[("submit_report", REPORT)])])
+    async with service(nine_weeks_db, model) as client:
+        done = await finished(client, (await client.post(START, params=WEEK)).json()["id"])
+        store = client._transport.app.state.store  # type: ignore[attr-defined]
+        await store.upsert([TranscriptEntry(done["id"], 3, '{"text": "", "calls": []}')])  # no step 3 is saved yet
+        again = await client.get(f"/v1/investigations/{done['id']}")
+    assert again.status_code == 200
+    assert [entry["number"] for entry in again.json()["transcript"]] == [step["number"] for step in done["steps"]]

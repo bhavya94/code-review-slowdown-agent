@@ -6,7 +6,16 @@ from pathlib import Path
 
 import pytest
 
-from review_health.store.records import Investigation, Issue, PullRequest, Review, Row, StepRecord, SyncState
+from review_health.store.records import (
+    Investigation,
+    Issue,
+    PullRequest,
+    Review,
+    Row,
+    StepRecord,
+    SyncState,
+    TranscriptEntry,
+)
 from review_health.store.store import Store
 
 REPO = "astral-sh/uv"
@@ -137,7 +146,7 @@ async def test_file_is_wal_and_holds_only_record_columns(tmp_path: Path) -> None
     db = sqlite3.connect(path)
     assert db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     tables = {name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    records: list[Row] = [MERGED, REVIEW, ISSUE, SyncState(REPO, "done"), RUN, STEP]
+    records: list[Row] = [MERGED, REVIEW, ISSUE, SyncState(REPO, "done"), RUN, STEP, SAID]
     assert tables == {record.table for record in records}
     for record in records:
         columns = [row[1] for row in db.execute(f"PRAGMA table_info({record.table})")]
@@ -150,6 +159,7 @@ RUN = Investigation("6f1c2b0e9d4a4f7c", REPO, "2026-11-10..2026-11-24", nov(25, 
                     nov(25, 9))  # fmt: skip
 STEP = StepRecord(RUN.id, 1, "tool", 0.12, "breakdown", '{"signal":"reviews_done","split":"reviewer"}',
                   '["reviews_done/reviewer:reviewer_a/2026-11-10..2026-11-24"]', 0, 0, 0, 0, None)  # fmt: skip
+SAID = TranscriptEntry(RUN.id, 1, '{"content":"[]","is_error":false}')
 
 
 async def test_an_investigation_is_found_by_its_identity_and_keeps_its_steps(store: Store) -> None:

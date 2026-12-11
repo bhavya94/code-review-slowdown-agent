@@ -153,3 +153,16 @@ class StepRecord(Row):
     cache_read_tokens: int
     cache_write_tokens: int
     error: str | None
+
+
+@dataclass(frozen=True)
+class TranscriptEntry(Row):
+    """What the model wrote or saw in one step of an investigation, as JSON: a model turn's text and the tool calls
+    it asked for, or the content that a tool call sent back to it. No thinking and no provider field."""
+
+    table: ClassVar[str] = "transcript"
+    key: ClassVar[tuple[str, ...]] = ("investigation_id", "number")
+
+    investigation_id: str
+    number: int
+    content: str

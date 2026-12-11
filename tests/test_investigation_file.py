@@ -16,7 +16,7 @@ from review_health.cli import main
 from review_health.config import Settings
 from review_health.finding.service import FindingService
 from review_health.signals.periods import Period
-from review_health.store.records import Investigation, StepRecord
+from review_health.store.records import Investigation, StepRecord, TranscriptEntry
 from review_health.store.store import Store
 
 SETTINGS = Settings.load({})
@@ -115,3 +115,28 @@ def test_a_file_that_does_not_match_the_store_is_refused(
     assert cli("--database", str(target), "investigation", "load", str(file)) == 2
     assert capsys.readouterr().out.splitlines()[-1] == message
     assert asyncio.run(stored(target, finished)) == (None, [])
+
+
+def test_the_file_carries_the_transcript_and_a_file_of_format_1_still_loads(
+    finished: str, nine_weeks_db: Path, tmp_path: Path
+) -> None:
+    file, copy, old = tmp_path / "investigation.json", tmp_path / "copy.db", tmp_path / "old.json"
+    shutil.copy(copy, tmp_path / "second.db")
+    assert cli("--database", str(nine_weeks_db), "investigation", "export", finished, str(file)) == 0
+    body = json.loads(file.read_text())
+    assert body["format"] == 2 and [entry["number"] for entry in body["transcript"]] == [1, 2, 3, 4]
+    assert body["transcript"][1]["content"]["is_error"] is False  # JSON a reader can read, not escaped text
+    old.write_text(json.dumps({key: value for key, value in body.items() if key != "transcript"} | {"format": 1}))
+    assert cli("--database", str(copy), "investigation", "load", str(old)) == 0
+    assert asyncio.run(stored(copy, finished)) == asyncio.run(stored(nine_weeks_db, finished))
+    assert asyncio.run(transcript(copy, finished)) == []
+    assert cli("--database", str(tmp_path / "second.db"), "investigation", "load", str(file)) == 0
+    assert asyncio.run(transcript(tmp_path / "second.db", finished)) == asyncio.run(transcript(nine_weeks_db, finished))
+
+
+async def transcript(db: Path, investigation_id: str) -> list[TranscriptEntry]:
+    store = await Store.open(db)
+    try:
+        return await store.read_transcript(investigation_id)
+    finally:
+        await store.close()

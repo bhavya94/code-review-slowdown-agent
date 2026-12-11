@@ -1,7 +1,10 @@
-"""The real model client's tool schemas. No test calls the model: the live check in the README does."""
+"""The real model client's tool schemas and replies. No test calls the model: the live check in the README does."""
 
 import json
+from typing import Any
 
+import pytest
+from anthropic.types import Message
 from pydantic import SecretStr
 
 from review_health.agent.anthropic_model import AnthropicModel, strict_schema
@@ -42,3 +45,23 @@ def test_the_cache_breakpoint_sits_on_the_tools_and_the_system_prompt_only() -> 
         "list_pull_requests",
         "submit_report",
     ]
+
+
+async def test_the_text_of_a_turn_leaves_out_the_thinking_and_its_signature(monkeypatch: pytest.MonkeyPatch) -> None:
+    model = AnthropicModel(SecretStr("fake-model-key-for-tests"), Settings.load({}).agent)
+    message = Message.model_validate({
+        "id": "msg_test", "type": "message", "role": "assistant", "model": "claude-opus-5-5",
+        "content": [{"type": "thinking", "thinking": "private reasoning", "signature": "sig-for-tests"},
+                    {"type": "text", "text": "Reviewers first."},
+                    {"type": "tool_use", "id": "toolu_test", "name": "signal_history",
+                     "input": {"signal": "prs_opened"}}],
+        "stop_reason": "tool_use", "stop_sequence": None, "usage": {"input_tokens": 10, "output_tokens": 5},
+    })  # fmt: skip
+
+    async def create(**_: Any) -> Message:
+        return message
+
+    monkeypatch.setattr(model._client.messages, "create", create)
+    reply = await model.turn("You investigate one period.", SPECS, [{"role": "user", "content": "One week."}])
+    await model.aclose()
+    assert reply.text == "Reviewers first." and [call.name for call in reply.calls] == ["signal_history"]
