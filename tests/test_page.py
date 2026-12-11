@@ -8,7 +8,7 @@ from pathlib import Path
 
 import httpx
 
-from review_health.api.app import create_app
+from review_health.api.app import LONG_CACHE, create_app, static_version
 from review_health.config import Settings
 
 PAGE = Path(__file__).resolve().parents[1] / "src" / "review_health" / "api" / "page"
@@ -16,6 +16,7 @@ STATIC = sorted(path for path in (PAGE / "static").rglob("*") if path.is_file())
 TYPES = {".js": {"text/javascript", "application/javascript"}, ".css": {"text/css"}, ".svg": {"image/svg+xml"}}
 UNSAFE = re.compile(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write")
 URL = re.compile(r"\bhttps?://[^\s\"'`)<>]*")
+VERSION = static_version(PAGE / "static")
 ALLOWED = {
     "https://github.com/",  # the template of a link to a pull request: the page builds the rest from a checked name
     "http://www.w3.org/2000/svg",  # the SVG namespace name: no request goes to it
@@ -40,15 +41,16 @@ async def test_the_page_comes_with_its_policy_and_the_docs_stay_as_they_were(tmp
     assert (page.status_code, mime(page)) == (200, "text/html")
     policy = "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     assert page.headers["content-security-policy"] == policy
-    assert '<script type="module" src="/static/js/main.js"></script>' in page.text
+    assert f'<script type="module" src="/static/{VERSION}/js/main.js"></script>' in page.text
     assert (docs.status_code, health.json()) == (200, {"status": "ok"})
     assert "content-security-policy" not in docs.headers
 
 
 async def test_each_static_file_is_served_with_its_content_type(tmp_path: Path) -> None:
     async with service(tmp_path / "empty.db") as client:
-        replies = {path: await client.get(f"/static/{path.relative_to(PAGE / 'static').as_posix()}") for path in STATIC}
-        missing = await client.get("/static/js/no-such-module.js")
+        replies = {path: await client.get(f"/static/{VERSION}/{path.relative_to(PAGE / 'static').as_posix()}")
+                   for path in STATIC}  # fmt: skip
+        missing = await client.get(f"/static/{VERSION}/js/no-such-module.js")
     assert {path.suffix for path in STATIC} == set(TYPES) and missing.status_code == 404
     assert [path.name for path, reply in replies.items() if reply.status_code != 200] == []
     assert [path.name for path, reply in replies.items() if mime(reply) not in TYPES[path.suffix]] == []
@@ -68,3 +70,30 @@ def test_the_page_loads_nothing_from_another_origin_and_runs_no_inline_code() ->
     assert re.findall(r'(?:src|href)="(?!/static/)[^"]*"', html) == []  # nor a protocol-relative //host
     assert re.findall(r"<script(?![^>]*\bsrc=)|<style|\sstyle=|\son[a-z]+=", html) == []
     assert [name for name, text in files.items() if "@import" in text or "url(" in text] == []
+
+
+async def test_each_static_link_names_the_version_and_only_the_page_is_checked_again(tmp_path: Path) -> None:
+    async with service(tmp_path / "empty.db") as client:
+        page = await client.get("/")
+        script = await client.get(f"/static/{VERSION}/js/main.js")
+        again = await client.get(f"/static/{VERSION}/js/main.js", headers={"If-None-Match": script.headers["etag"]})
+        old_version = await client.get("/static/0123456789ab/js/main.js")
+        no_version = await client.get("/static/js/main.js")
+    links = re.findall(r'(?:src|href)="(/static/[^"]*)"', page.text)
+    assert len(links) == 3 and all(link.startswith(f"/static/{VERSION}/") for link in links)
+    assert page.headers["cache-control"] == "no-cache"
+    assert (script.headers["cache-control"], again.status_code, again.headers["cache-control"]) == (
+        LONG_CACHE, 304, LONG_CACHE)  # fmt: skip
+    assert (old_version.status_code, no_version.status_code) == (404, 404)
+
+
+def test_the_version_changes_with_any_byte_of_any_static_file(tmp_path: Path) -> None:
+    (tmp_path / "js").mkdir()
+    (tmp_path / "js" / "main.js").write_text("export const step = 1;\n")
+    (tmp_path / "page.css").write_text("body { margin: 0; }\n")
+    first = static_version(tmp_path)
+    assert static_version(tmp_path) == first  # the same files give the same version
+    (tmp_path / "js" / "main.js").write_text("export const step = 2;\n")
+    second = static_version(tmp_path)
+    (tmp_path / "js" / "extra.js").write_text("")
+    assert len({first, second, static_version(tmp_path)}) == 3 and len(first) == 12
