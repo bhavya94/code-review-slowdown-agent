@@ -133,7 +133,7 @@ async def test_no_model_key_gives_a_template_from_the_finding_alone(nine_weeks_d
     saved, _ = await investigate(nine_weeks_db, None)
     assert saved["report"]["summary"] == (
         "A model did not write this report, because no model key is set. The service marks these signals unusual: "
-        "median_first_review_wait_hours is 49 hours against a usual 5 hours, a score of 44.0. 0 pull requests still "
+        "median_first_review_wait_hours is 49 hours against a usual 5 hours, a score of 44. 0 pull requests still "
         "wait for a first review, and 12 are still open.")  # fmt: skip
     assert [fact["id"].split("/")[0] for fact in saved["evidence"]] == [
         "median_first_review_wait_hours", "still_waiting_for_first_review", "still_open"]  # fmt: skip

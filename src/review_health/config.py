@@ -6,7 +6,7 @@ import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, Literal, Self
 
 from pydantic import SecretStr
 
@@ -40,6 +40,8 @@ class AgentRules:
     """The model and the caps of one investigation. The TOML file explains each value."""
 
     model: str
+    effort: Literal["low", "medium", "high", "xhigh", "max"]
+    max_tokens: int  # of one reply, thinking included
     prices: dict[str, Price]  # by model ID
     max_tool_calls: int
     max_turns: int
@@ -56,6 +58,7 @@ class AgentRules:
 @dataclass(frozen=True)
 class Settings:
     github_token: SecretStr | None
+    anthropic_api_key: SecretStr | None
     bot_logins: frozenset[str]
     """Extra bot logins, in lower case. GitHub logins ignore case."""
     test_path: re.Pattern[str]
@@ -69,9 +72,10 @@ class Settings:
     def load(cls, environ: Mapping[str, str] = os.environ, config_path: Path = DEFAULT_CONFIG) -> Self:
         with config_path.open("rb") as file:
             rules = tomllib.load(file)
-        token = environ.get("GITHUB_TOKEN")
+        token, key = environ.get("GITHUB_TOKEN"), environ.get("ANTHROPIC_API_KEY")
         return cls(
             github_token=SecretStr(token) if token else None,
+            anthropic_api_key=SecretStr(key) if key else None,
             bot_logins=frozenset(login.lower() for login in rules["bots"]["extra_logins"]),
             test_path=re.compile(rules["paths"]["test"]),
             docs_path=re.compile(rules["paths"]["docs"]),
@@ -83,4 +87,4 @@ class Settings:
 
     def secrets(self) -> list[str]:
         """Every secret value, so the logs can hide it."""
-        return [self.github_token.get_secret_value()] if self.github_token else []
+        return [secret.get_secret_value() for secret in (self.github_token, self.anthropic_api_key) if secret]

@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI
 
+from review_health.agent.anthropic_model import AnthropicModel
 from review_health.agent.model import ModelClient
 from review_health.agent.registry import Investigations
 from review_health.api import errors, finding_routes, investigation_routes, sync_routes
@@ -23,7 +24,8 @@ def create_app(
     model: ModelClient | None = None,
 ) -> FastAPI:
     """The app. Settings come from the environment and the TOML file unless given. `transport` and `model` are for
-    tests; with no model, every investigation saves the template report.
+    tests. Otherwise the model is Anthropic's when ANTHROPIC_API_KEY is set; with none, investigations save the
+    template report.
     """
     settings = settings or Settings.load()
 
@@ -35,7 +37,9 @@ def create_app(
         registry = SyncRegistry(store, client, PageParser(settings), settings.history_days)
         app.state.store, app.state.registry = store, registry
         app.state.findings = findings = FindingService(store, settings.detector)
-        app.state.investigations = investigations = Investigations(store, findings, model, settings.agent)
+        key = settings.anthropic_api_key
+        real = AnthropicModel(key, settings.agent) if model is None and key else None
+        app.state.investigations = investigations = Investigations(store, findings, model or real, settings.agent)
         try:
             yield
         finally:
@@ -43,6 +47,8 @@ def create_app(
             await registry.close()
             if client:
                 await client.aclose()
+            if real:
+                await real.aclose()
             await store.close()
 
     app = FastAPI(title="code-review-slowdown-agent", exception_handlers=errors.HANDLERS, lifespan=lifespan)

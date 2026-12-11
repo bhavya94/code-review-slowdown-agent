@@ -3,7 +3,8 @@
 A small Python service that watches how fast a public GitHub repository reviews its pull requests. It copies the
 repository's pull requests, reviews and issues into SQLite. For a period you choose, it computes 13 signals and
 compares each one with the 8 periods before it. Each signal comes back usual, borderline or unusual, and every number
-carries a stable fact ID that a report can cite.
+carries a stable fact ID that a report can cite. An agent can then investigate an unusual period: a model calls
+read-only tools, and code checks every word and number of its report before the service saves it.
 
 ## Run it
 
@@ -66,6 +67,108 @@ from first review to merge; reviews done; active reviewers; the top-two review s
 the bot review share; median change size; issues opened and closed. A repository with issues turned off gets
 `not_available` for the two issue signals.
 
+## The agent
+
+One model in a loop investigates one period. It reads the finding, calls read-only tools, and submits a typed report.
+The model proposes; code decides what leaves the service.
+
+```
+POST investigation -> first message: the finding as facts with IDs
+  -> model asks for a tool -> harness checks the call -> tool reads the store -> facts, saved as a step -> model
+  -> submit_report -> checker -> passes: saved, numbers from code
+                              -> fails once: one repair turn -> fails again: template report from code
+```
+
+What code checks, on every report:
+
+- Every fact ID it cites came from the first message or a tool in this run.
+- No text field holds a digit. The model writes `{{fact:ID}}`, `{{n:ID}}`, `{{center:ID}}` or `{{score:ID}}`, and
+  code fills in the number with its unit. A unit right after a placeholder, such as "hours", is refused.
+- A `supported` check cites a fact that shows what its cause expects. A group cause, `one_group_got_slower` or
+  `one_reviewer_stepped_back`, also needs another group of the same split that stays usual: otherwise the change is
+  the whole period's, not one group's.
+- A `ruled_out` check on a whole-period cause cites the fact of each of its signals, and each is usual or moved the
+  other way. A borderline fact neither supports a cause nor rules one out.
+- The likely cause rests on a supported check. The shape: known causes and verdicts, one to five sentences of
+  summary, one to three of each reason and of the meaning, at most three actions.
+
+No title, comment or file path is in the store, so no text from GitHub reaches the model. No login reaches the
+model, a report or a reply: reviewers appear as `reviewer_a`, `reviewer_b`, ranked by their usual review count.
+
+### The tools
+
+| Tool | Input | Returns |
+|---|---|---|
+| `signal_history` | one of the 13 signals | its judged fact for the period, and its 8 baseline facts |
+| `breakdown` | a signal and a split | per group: the signal's fact and the group's share, each judged against the group's own past |
+| `list_pull_requests` | an order and a limit of 1 to 20 | per pull request: wait, time to merge and size as facts, two flags, state |
+| `submit_report` | the report | nothing; it ends the run |
+
+Three splits cut the pull request signals: `size_band` by lines changed, from xs to xl; `kind`, which is docs only,
+touches tests, or other; and `author_group`, which is new, occasional or frequent by the author's pull requests in
+the other periods. The `reviewer` split cuts `reviews_done`. A bad tool call comes back to the model as an error
+result, and counts as a call. A call past the cap does not run: its error says to submit the report.
+
+### The report and the cause list
+
+The model writes a summary, cause checks, a likely cause, what it means, and up to three actions. Each check names a
+cause, a verdict (`supported`, `ruled_out` or `still_possible`), a reason and its fact IDs. The causes are fixed, so a
+later bench can grade an answer.
+
+| Cause | Supported when |
+|---|---|
+| `more_prs_arrived` | `prs_opened` is unusual and up. |
+| `less_review_done` | `active_reviewers` or `reviews_done` is unusual and down. |
+| `one_reviewer_stepped_back` | In the reviewer split of `reviews_done`, one group is unusual and down, and another stays usual. |
+| `bots_reviewed_instead` | `bot_review_share` is unusual and up. |
+| `mix_shifted` | In a split of `share_of_opened`, a group is unusual and up, and its usual wait is above the whole period's. |
+| `one_group_got_slower` | In a split of the wait, a group is unusual and up, and another stays usual. |
+| `team_did_less_overall` | `prs_merged` or `issues_closed` is unusual and down. |
+| `sample_too_small` | The whole period's wait is `too_few`. |
+| `none_of_these` | No cause on the list fits; any verdict. |
+
+Code adds
+three parts. The text with its numbers. The evidence chain: each cited fact, its judgment, and the step that returned
+it. The run record: steps, tokens, cost, time, model and prompt version. There is no bench yet, so the confidence is
+`null`, marked `not_calibrated`.
+
+### The caps
+
+The TOML file holds them: 8 tool calls before the report, 12 model turns, 90 seconds, 1 dollar per run, and 5 dollars
+for every investigation in the store. A tool call past its cap gets an error, and the run goes on. Any other cap that
+is hit ends the run with the template report, which names the cap. So do no model key, a model error, and a report
+that fails the checker twice. The template lists the unusual signals and the caveats, all from code.
+
+### Run an investigation
+
+The model key comes from `ANTHROPIC_API_KEY` in the environment, and from nowhere else. Put it in `.env` beside the
+GitHub token. The default model is `claude-opus-5-5`, with adaptive thinking at medium effort.
+
+```sh
+uv run --env-file .env review-health serve
+curl -X POST "http://127.0.0.1:8000/v1/repos/astral-sh/uv/review-health/investigations?from=2026-11-10&to=2026-11-24"
+curl http://127.0.0.1:8000/v1/investigations/{id}    # the id from the reply: status, steps, and then the report
+```
+
+The POST replies 202 for a new run, or 200 with the stored investigation when the same one exists: the same
+repository, period, sync, model and prompt version. A failed or interrupted run starts again. With no key, the run
+saves the template report under the model `none`, and costs nothing.
+
+### What a run costs
+
+On 2026-12-08, three fresh runs on `astral-sh/uv`, 2026-11-10 to 2026-11-24, with prompt version 3:
+
+| Run | Turns | Tool calls | Output tokens | Cache reads | Cache writes | Cost | Time | Checker |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 2 | 5 + 1 report | 3,418 | 4,368 | 15,325 | $0.15 | 31 s | passed first time |
+| 2 | 2 | 5 + 1 report | 3,236 | 8,736 | 11,143 | $0.12 | 27 s | passed first time |
+| 3 | 2 | 5 + 1 report | 3,273 | 8,736 | 10,971 | $0.12 | 28 s | passed first time |
+
+Almost no input misses the cache: 6 tokens a run. Output, thinking included, and cache writes each make about half of
+the cost; cache reads cost under a cent. All three runs give the same answer. Bots reviewing instead is supported: bots wrote 84% of
+the reviews, against a usual 4%. More arrivals are ruled out. Less review done stays possible, because review pairs
+are borderline. A slower group stays possible, because no other group of those splits is usual.
+
 ## Layers
 
 Imports point down only. `tests/test_layers.py` parses every import and enforces this order, lowest first:
@@ -73,8 +176,8 @@ Imports point down only. `tests/test_layers.py` parses every import and enforces
 1. `config`, `logs`: settings, and logging that hides secrets.
 2. `store`: the SQLite store.
 3. `github`: the GitHub client and the page parser.
-4. `signals`: periods and the signal definitions.
-5. `finding`: facts, the usual-or-unusual decision, and the finding service.
+4. `signals`: periods, the signal definitions, and the splits.
+5. `finding`: facts, the usual-or-unusual decision, the breakdown by a split, and the finding service.
 6. `sync`, `recount`, `agent`: the sync job, a second count through another API, and the agent that investigates a
    finding.
 7. `api`: the HTTP routes and the one error shape.
@@ -88,3 +191,6 @@ Imports point down only. `tests/test_layers.py` parses every import and enforces
 - A finding read while a sync runs can see one half-saved page. A pull request that turns into a draft drops out of the finding.
 - The recount can miss a pull request that changes while it pages through the REST API.
 - The data shows what goes together, not what causes what.
+- The checker reads numbers and verdicts, not meaning. A placeholder can sit in the wrong sentence, such as a wait
+  given as a sample size. A wording check is future work.
+- Two runs at once each check the whole-store dollar cap against what was spent before they started.
