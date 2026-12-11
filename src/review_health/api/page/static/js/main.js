@@ -2,10 +2,12 @@
 // a result.
 
 import { call } from "./api.js";
-import { run, shown, stop, tabsWith } from "./board.js";
-import { $, $$, el } from "./dom.js";
+import { readyWith, run, shown, stop, tabsWith } from "./board.js";
+import { $, $$ } from "./dom.js";
+import { evals } from "./evals.js";
 import { landing } from "./landing.js";
 import { S } from "./state.js";
+import { trace } from "./trace.js";
 
 const TABS = ["insights", "trace", "evals"];
 let current = null; // the result's {repo, from, to}
@@ -15,9 +17,12 @@ function address(tab) {
   return query ? `/?${query}` : "/";
 }
 
-/** The trace and the evals tabs come next; until then each says so. */
-function later(host) {
-  host.append(el("div", { class: "pending mt16" }, el("b", { text: "pending" }), "This tab is not wired to the service yet."));
+/** Builds the trace or the evals tab from the result on screen, once. */
+function build(name) {
+  const host = $("#" + name), D = shown();
+  if (name === "insights" || !D || host.children.length) return;
+  if (name === "trace") trace(host, D);
+  else evals(host, D.evals, D.evalsError);
 }
 
 function tab(name, write = true) {
@@ -25,7 +30,7 @@ function tab(name, write = true) {
   $$(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === name)));
   TABS.forEach((id) => { $("#" + id).hidden = id !== name; });
   $("#status").hidden = name !== "insights";
-  if (name !== "insights" && shown() && !$("#" + name).children.length) later($("#" + name));
+  build(name);
   if (write && current) history.replaceState(null, "", address(name));
 }
 
@@ -51,6 +56,7 @@ function route() {
 const reply = await call("/v1/setup");
 if (reply.status === 200) S.setup = reply.body;
 tabsWith(tab);
+readyWith(() => { $("#trace").replaceChildren(); $("#evals").replaceChildren(); build($(".tab[aria-selected=true]").dataset.tab); });
 landing(analyze);
 $$(".tab").forEach((t) => t.addEventListener("click", () => tab(t.dataset.tab)));
 $("#again").addEventListener("click", () => { home(); history.pushState(null, "", "/"); });
