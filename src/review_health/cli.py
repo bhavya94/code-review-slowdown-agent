@@ -18,10 +18,12 @@ from review_health.agent.confidence import TABLE, ConfidenceTable
 from review_health.agent.investigation_file import InvestigationFile
 from review_health.agent.prompt import PROMPT_VERSION
 from review_health.api.app import create_app
-from review_health.bench import broken, cases, confidence, evals, gate
+from review_health.bench import broken, cases, confidence, evals, gate, judge_runner
 from review_health.bench.config import SETS, BenchConfig, HeldOutClosed
 from review_health.bench.detection import MOST_FLAGS, DetectorScores, choose, flagged, sweep
 from review_health.bench.history import History
+from review_health.bench.judge import JUDGE_PROMPT_VERSION, Judge, JudgeSettings, rubric
+from review_health.bench.judge_runner import JudgeRunner, read_grades
 from review_health.bench.runner import ALL_CASES, Runner, agreement, draw, latest, read_runs
 from review_health.bench.scores import AgentScores
 from review_health.bench.snapshot import Snapshot
@@ -86,6 +88,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     paid.add_argument("--model", help="a model with a price row in the TOML file, instead of the TOML file's model")
     paid.add_argument("--set", dest="name", choices=SETS, default="tune", help="the repositories to draw from")
     paid.add_argument("--repeat", type=int, default=1, help="2 or 3: run the agreement cases again")
+    judged = benches.add_parser("judge", help="the paid judge: grade stored and broken reports on the rubric")
+    judged.add_argument("--budget", type=float, required=True, help="the most this command may spend, in dollars")
+    judged.add_argument("--set", dest="name", choices=judge_runner.SETS, help="grade one set only, instead of both")
+    judged.add_argument("--repeat", type=int, choices=(1, 2), default=1, help="2: grade the seeded 40 a second time")
+    judged.add_argument("--limit", type=int, help="grade at most this many reports now, such as 5 to measure the cost")
     args = parser.parse_args(argv)
 
     settings = Settings.load()
@@ -115,6 +122,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit(_confidence(settings))
     elif args.command == "bench" and args.action == "broken":
         raise SystemExit(_broken())
+    elif args.command == "bench" and args.action == "judge":
+        raise SystemExit(asyncio.run(_judge(settings, args.name, args.budget, args.repeat, args.limit)))
     elif args.command == "bench" and args.action == "run":
         raise SystemExit(asyncio.run(_run(settings, args.name, args.budget, args.model, args.repeat)))
     elif args.command == "bench" and args.action == "score":
@@ -482,6 +491,53 @@ async def _run(settings: Settings, name: str, budget: float, model_id: str | Non
     total = sum(run["run"]["cost_usd"] for run in read_runs(path))
     stop = f" Stopped before {runner.stopped_at.id}: it could pass the budget." if runner.stopped_at else ""
     print(f"Spent ${runner.spent:.3f} now; ${total:.3f} on every stored run.{stop}")
+    return 0
+
+
+async def _judge(settings: Settings, name: str | None, budget: float, repeat: int, limit: int | None) -> int:
+    """The judge's paid grades: print the plan and its cost, then grade until done or until the budget could pass."""
+    config, judging = BenchConfig.load(), JudgeSettings.load()
+    rules = replace(settings.agent, model=judging.model, effort=judging.effort, max_tokens=judging.max_tokens,
+                    max_seconds=judging.max_seconds)  # fmt: skip
+    if rules.model not in rules.prices or settings.anthropic_api_key is None:
+        print(f"Set ANTHROPIC_API_KEY, and give {rules.model} a price row in the TOML file.")
+        return 2
+    everything = judge_runner.items(read_runs(config.root / "runs.jsonl"), read_runs(broken.BROKEN))
+    chosen = judge_runner.again(everything, config.seed) if repeat == 2 else everything
+    chosen = [item for item in chosen if name in (None, item.key["set"])]
+    model = AnthropicModel(settings.anthropic_api_key, rules)
+    price = rules.prices[rules.model]
+    runner = JudgeRunner(Judge(model, rubric()), rules.model, price, rules.max_tokens, judge_runner.GRADES, budget)
+    todo = runner.todo(chosen, repeat)[:limit]
+    print(f"Plan: the judge {rules.model} at {rules.effort} effort, judge prompt version {JUDGE_PROMPT_VERSION}, "
+          f"repeat {repeat}. {len(chosen)} reports chosen: {dict(Counter(item.key['set'] for item in chosen))}. "
+          f"{len(todo)} to grade now.")  # fmt: skip
+    judge = (rules.model, JUDGE_PROMPT_VERSION)
+    measured = [grade for grade in read_grades()
+                if grade["calls"] and (grade["judge_model"], grade["judge_prompt_version"]) == judge]  # fmt: skip
+    estimate = "not measured yet"
+    if measured:
+        cost, calls = sum(grade["cost_usd"] for grade in measured), sum(grade["calls"] for grade in measured)
+        estimate = (f"about ${len(todo) * cost / len(measured):.2f}, at the measured ${cost / len(measured):.4f} a "
+                    f"grade and ${cost / calls:.4f} a call, over {len(measured)} grades")  # fmt: skip
+    most = max((runner.ceiling(item) for item in todo), default=0.0)
+    print(f"Cost: {estimate}. A grade costs at most ${most:.3f}: two calls at full length. Budget ${budget:.2f}: a "
+          "grade starts only while what is spent, plus the most of every grade in flight, plus its own most, stays "
+          "within it.")  # fmt: skip
+    try:
+        saved = await runner.run(todo, repeat)
+    finally:
+        await model.aclose()
+    for grade in saved:
+        failed = [line for line, entry in (grade["lines"] or {}).items() if not entry["pass"]]
+        result = f"fails {', '.join(failed) or 'none'}" if grade["lines"] else f"no grade: {grade['error']}"
+        print(f"  {grade['set']}/{grade['break'] or '-'}/{grade['model']}/{grade['case']}: {result}; "
+              f"{grade['calls']} calls, ${grade['cost_usd']:.4f}, {grade['wall_seconds']:.0f} s")  # fmt: skip
+    per_call = f", ${runner.spent / runner.calls:.4f} a call" if runner.calls else ""
+    total = sum(grade["cost_usd"] for grade in read_grades())
+    stop = f" Stopped before {runner.stopped_at.id}: it could pass the budget." if runner.stopped_at else ""
+    print(f"Spent ${runner.spent:.4f} now on {len(saved)} grades and {runner.calls} calls{per_call}; "
+          f"${total:.4f} on every stored grade.{stop}")  # fmt: skip
     return 0
 
 
