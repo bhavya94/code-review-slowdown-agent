@@ -1,6 +1,6 @@
 """The report the model submits. Its answer is typed: a cause from a fixed list and a verdict from three words.
 
-So code can check the answer, and a later bench can grade it. Every number in the text is a placeholder such as
+So code can check the answer, and the bench can grade it. Every number in the text is a placeholder such as
 `{{fact:prs_opened/all:all/2026-11-10..2026-11-24}}`, and code fills it in.
 """
 
