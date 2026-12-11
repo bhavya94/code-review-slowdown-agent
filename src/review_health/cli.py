@@ -4,12 +4,15 @@ import argparse
 import asyncio
 import time
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date
+from pathlib import Path
 
 import uvicorn
 
 from review_health import logs
 from review_health.api.app import create_app
+from review_health.bench.snapshot import Snapshot
 from review_health.config import Settings
 from review_health.finding.service import FindingService, NotCovered
 from review_health.github.client import GitHubClient
@@ -24,21 +27,34 @@ from review_health.sync.job import SyncJob
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="review-health")
+    parser.add_argument("--database", type=Path, help="the SQLite file, instead of the TOML file's")
     commands = parser.add_subparsers(dest="command", required=True)
     serve = commands.add_parser("serve", help="serve the HTTP API")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
     sync = commands.add_parser("sync", help="copy one repository from GitHub into the store, as the API does")
     sync.add_argument("repo", help="owner/name, such as astral-sh/uv")
+    sync.add_argument("--history-days", type=int, help="how far back a first sync reaches, instead of the TOML file's")
     recount = commands.add_parser("recount", help="count six signals again through GitHub's REST API, and compare")
     recount.add_argument("repo", help="owner/name, such as astral-sh/uv")
     recount.add_argument("start", metavar="from", type=date.fromisoformat, help="first day, such as 2026-11-10")
     recount.add_argument(
         "end", metavar="to", type=date.fromisoformat, help="the day after the last, such as 2026-11-24"
     )
+    snapshot = commands.add_parser("snapshot", help="write a repository's records to a file with no login, or load one")
+    snapshots = snapshot.add_subparsers(dest="action", required=True)
+    export = snapshots.add_parser("export", help="write one repository's stored records to a snapshot file")
+    export.add_argument("repo", help="owner/name, such as astral-sh/uv")
+    export.add_argument("file", type=Path, help="the snapshot file to write, such as uv.jsonl.gz")
+    load = snapshots.add_parser("load", help="put a snapshot into the store, with its sync state")
+    load.add_argument("file", type=Path, help="a snapshot file")
     args = parser.parse_args(argv)
 
     settings = Settings.load()
+    if args.database:
+        settings = replace(settings, database_path=args.database)
+    if args.command == "sync" and args.history_days:
+        settings = replace(settings, history_days=args.history_days)
     logs.configure(settings.secrets())
     if args.command == "serve":
         # log_config=None keeps uvicorn's records on the redacting handler.
@@ -47,6 +63,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit(asyncio.run(_sync(settings, args.repo)))
     elif args.command == "recount":
         raise SystemExit(asyncio.run(_recount(settings, args.repo, args.start, args.end)))
+    elif args.command == "snapshot":
+        raise SystemExit(asyncio.run(_snapshot(settings, args.action, args.repo if args.action == "export" else None,
+                                               args.file)))  # fmt: skip
 
 
 def _repo(full_name: str) -> RepoName | None:
@@ -120,3 +139,27 @@ async def _recount(settings: Settings, full_name: str, start: date, end: date) -
 
 def _shown(value: float | None) -> str:
     return "n/a" if value is None else f"{value:.0f}" if float(value).is_integer() else f"{value:.2f}"
+
+
+async def _snapshot(settings: Settings, action: str, full_name: str | None, file: Path) -> int:
+    """Export one repository to a snapshot file, or load one. The exit code is 0 when it worked."""
+    store = await Store.open(settings.database_path)
+    try:
+        if full_name is not None:
+            snapshot = await Snapshot.from_store(store, full_name, settings.bot_logins)
+            snapshot.write(file)
+            done = "wrote"
+        else:
+            snapshot = Snapshot.read(file)
+            await snapshot.to_store(store)
+            done = "loaded"
+    except (ValueError, OSError) as error:
+        print(error)
+        return 2
+    finally:
+        await store.close()
+    state = snapshot.state
+    print(f"{state.repo}: {done} {len(snapshot.pull_requests)} pull requests, {len(snapshot.reviews)} reviews and "
+          f"{len(snapshot.issues)} issues; {file.stat().st_size} bytes")  # fmt: skip
+    print(f"covered from {state.covered_from} to {state.synced_through}; issues on GitHub: {state.has_issues}")
+    return 0

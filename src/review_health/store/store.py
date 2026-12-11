@@ -115,6 +115,10 @@ class Store:
         where = "repo = ? AND submitted_at >= ? AND submitted_at < ? ORDER BY submitted_at, review_id"
         return await self._select(Review, where, (repo, to_text(start), to_text(end)))
 
+    async def read_repo[R: Row](self, kind: type[R], repo: str) -> list[R]:
+        """Every record of one kind for one repository, in no set order, such as for a snapshot."""
+        return await self._select(kind, "repo = ?", (repo,))
+
     async def read_sync_state(self, repo: str) -> SyncState | None:
         """The repository's sync state, or None before its first sync. Write it with `upsert`."""
         states = await self._select(SyncState, "repo = ?", (repo,))
