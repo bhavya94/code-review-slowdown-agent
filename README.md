@@ -8,6 +8,10 @@ weak ones.
 
 ![The result on astral-sh/uv, 2026-11-10 to 2026-11-24. The median wait for a first review is 20.75 hours, against a usual 1.76 hours. The likely cause: bots reviewed instead.](docs/page.png)
 
+You can try the page without installing anything:
+[a read-only copy of it](https://claude.ai/artifact/ESLp9QR5Lft5wb9dYHZiWz) replays stored results for six
+repositories (nothing runs live there).
+
 `NOTES.md` has a short tour for a reviewer, what I would do next and the trade-offs.
 
 ## Run it in 60 seconds
@@ -15,7 +19,7 @@ weak ones.
 Needs [uv](https://docs.astral.sh/uv/), and nothing else (uv fetches Python 3.12 if the machine has none).
 
 ```sh
-git clone <the repository> && cd code-review-slowdown-agent
+git clone https://github.com/bhavya94/code-review-slowdown-agent.git && cd code-review-slowdown-agent
 make demo        # then open the link that it prints (make demo PORT=8010 for another port)
 ```
 
