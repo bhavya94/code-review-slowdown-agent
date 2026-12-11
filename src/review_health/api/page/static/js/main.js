@@ -2,6 +2,7 @@
 
 import { call, errorOf, repoPath, withPeriod } from "./api.js";
 import { el, show } from "./dom.js";
+import { showPeriod } from "./period.js";
 
 const form = document.getElementById("period-form");
 const message = document.getElementById("message");
@@ -62,6 +63,8 @@ async function load(choice) {
   const finding = reply.body;
   through.textContent = `Data through ${finding.synced_through}`;
   show(message);
+  parts[0].hidden = false; // shown first, so the chart can measure its width
+  showPeriod(document.getElementById("period-body"), finding);
 }
 
 /** Open the period in the URL query, if it names one. */
