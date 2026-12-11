@@ -5,14 +5,14 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 
-from review_health.api.errors import ApiError
+from review_health.api.errors import ApiError, documented
 from review_health.bench import bakeoff
 from review_health.bench.evals import shown
 
 router = APIRouter()
 
 
-@router.get("/v1/evals")
+@router.get("/v1/evals", responses=documented(404))
 async def read_evals(request: Request) -> dict[str, Any]:
     """The detector's two shares and each model's row on the held-out set, and every stored run. Each figure is the
     text the page shows. The judge and the ablation are pending. The detector bake-off comes from its own file."""

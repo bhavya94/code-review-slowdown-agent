@@ -8,10 +8,11 @@ from datetime import date
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request
+from pydantic import BaseModel
 
 from review_health.agent.render import shown, shown_strings, thousands
 from review_health.agent.tools import judged_signal
-from review_health.api.errors import ApiError
+from review_health.api.errors import ApiError, documented
 from review_health.api.sync_routes import repo_name
 from review_health.finding.service import Finding, NotCovered, PullRequestRow
 from review_health.finding.suggestions import Suggestion
@@ -21,6 +22,19 @@ from review_health.store.records import PullRequest, Review, to_text
 router = APIRouter()
 From = Annotated[date, Query(alias="from", description="The first day of the period, a UTC date.")]
 To = Annotated[date, Query(alias="to", description="The day after the period ends: the range is [from, to).")]
+
+
+class FindingReply(BaseModel):
+    """The finding's fields, as `/openapi.json` shows them. The route builds its reply from the `Finding` itself."""
+
+    repo: str
+    period: str
+    baseline: list[str]
+    synced_through: str
+    signals: list[dict[str, Any]]
+    caveats: dict[str, int]
+    headline: str | None
+    shown: dict[str, str]
 
 
 def period_of(start: date, end: date) -> Period:
@@ -35,7 +49,8 @@ def not_covered(gap: NotCovered) -> ApiError:
     return ApiError(409, "not_covered", str(gap), {k: to_text(v) if v else None for k, v in covered.items()})
 
 
-@router.get("/v1/repos/{owner}/{repo}/review-health")
+@router.get("/v1/repos/{owner}/{repo}/review-health", response_model=None,
+            responses=documented(409, 422) | {200: {"model": FindingReply}})  # fmt: skip
 async def review_health(owner: str, repo: str, start: From, end: To, request: Request) -> dict[str, Any]:
     """The 13 signals for the period, each judged against its 8 baseline periods. `shown` holds, as text, the
     caveats, how many signals are unusual, and how many pull requests and reviews the store holds for the repository."""
@@ -58,7 +73,7 @@ async def review_health(owner: str, repo: str, start: From, end: To, request: Re
     return body
 
 
-@router.get("/v1/repos/{owner}/{repo}/pull-requests")
+@router.get("/v1/repos/{owner}/{repo}/pull-requests", responses=documented(409, 422))
 async def pull_requests(owner: str, repo: str, start: From, end: To, request: Request) -> list[dict[str, Any]]:
     """One row per eligible pull request that opened for review in the period."""
     name, period = repo_name(owner, repo), period_of(start, end)
@@ -69,7 +84,7 @@ async def pull_requests(owner: str, repo: str, start: From, end: To, request: Re
     return [asdict(row) | {"shown": _shown_row(row)} for row in rows]
 
 
-@router.get("/v1/repos/{owner}/{repo}/suggestions")
+@router.get("/v1/repos/{owner}/{repo}/suggestions", responses=documented(409, 422))
 async def suggestions(owner: str, repo: str, request: Request) -> dict[str, Any]:
     """Periods to offer, so nobody types a date. Up to two 14-day periods whose wait for a first review is unusual,
     newest first, with `suggested: true` and the reason in words. Then the last 2 weeks and the last 30 days to the

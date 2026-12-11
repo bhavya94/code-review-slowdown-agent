@@ -114,6 +114,15 @@ async def test_an_interrupted_or_failed_run_starts_again_under_its_id(nine_weeks
     assert (again.status_code, done["id"], done["status"], done["report"]["run"]["kind"]) == (202, cut, "done", "model")
 
 
+async def test_the_api_reference_names_each_field_of_the_investigation(nine_weeks_db: Path) -> None:
+    async with service(nine_weeks_db, None) as client:
+        done = await finished(client, (await client.post(START, params=WEEK)).json()["id"])
+        document = (await client.get("/openapi.json")).json()
+    reply = document["paths"]["/v1/investigations/{investigation_id}"]["get"]["responses"]["200"]
+    name = reply["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]
+    assert set(document["components"]["schemas"][name]["properties"]) == set(done)
+
+
 async def test_no_login_reaches_the_model_or_any_reply(nine_weeks_db: Path) -> None:
     db = sqlite3.connect(nine_weeks_db)
     logins = {login for (login,) in db.execute("SELECT author_login FROM pull_requests UNION "
