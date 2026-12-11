@@ -1,0 +1,32 @@
+/* The page's three typefaces, served by this service: the latin subset of each, under the SIL Open Font License.
+   Each licence is beside its font: *-OFL.txt. Bricolage Grotesque and Martian Mono are variable files. */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 400 800;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url(bricolage-grotesque-latin.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(atkinson-hyperlegible-400-latin.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(atkinson-hyperlegible-700-latin.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Martian Mono';
+  font-style: normal;
+  font-weight: 400 500;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url(martian-mono-latin.woff2) format('woff2');
+}
