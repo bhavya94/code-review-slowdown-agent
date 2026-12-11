@@ -1,0 +1,74 @@
+{
+  "/repos/nordlys-labs/tide/pulls page 1": {
+    "next": "https://api.github.com/repos/nordlys-labs/tide/pulls?page=2&per_page=100&state=all&sort=updated&direction=desc",
+    "body": [
+      {"number": 306, "user": {"login": "ana-lima", "type": "User"}, "draft": false, "created_at": "2026-11-13T09:00:00Z",
+       "updated_at": "2026-12-01T10:00:00Z", "merged_at": null, "closed_at": null},
+      {"number": 305, "user": {"login": "chen-wu", "type": "User"}, "draft": true, "created_at": "2026-11-12T09:00:00Z",
+       "updated_at": "2026-11-12T09:00:00Z", "merged_at": null, "closed_at": null},
+      {"number": 303, "user": {"login": "ben-osei", "type": "User"}, "draft": false, "created_at": "2026-11-09T08:00:00Z",
+       "updated_at": "2026-11-12T08:00:00Z", "merged_at": null, "closed_at": null},
+      {"number": 302, "user": {"login": "ana-lima", "type": "User"}, "draft": false, "created_at": "2026-11-10T09:00:00Z",
+       "updated_at": "2026-11-11T09:00:00Z", "merged_at": "2026-11-11T09:00:00Z", "closed_at": "2026-11-11T09:00:00Z"},
+      {"number": 304, "user": {"login": "renovate[bot]", "type": "Bot"}, "draft": false, "created_at": "2026-11-10T06:00:00Z",
+       "updated_at": "2026-11-10T07:00:00Z", "merged_at": "2026-11-10T07:00:00Z", "closed_at": "2026-11-10T07:00:00Z"}
+    ]
+  },
+  "/repos/nordlys-labs/tide/pulls page 2": {
+    "next": null,
+    "body": [
+      {"number": 290, "user": {"login": "ana-lima", "type": "User"}, "draft": false, "created_at": "2026-11-01T09:00:00Z",
+       "updated_at": "2026-11-02T09:00:00Z", "merged_at": "2026-11-02T09:00:00Z", "closed_at": "2026-11-02T09:00:00Z"}
+    ]
+  },
+  "/repos/nordlys-labs/tide/issues/302/events page 1": {
+    "next": null,
+    "body": [{"event": "labeled", "created_at": "2026-11-10T09:01:00Z"}]
+  },
+  "/repos/nordlys-labs/tide/issues/303/events page 1": {
+    "next": null,
+    "body": [{"event": "labeled", "created_at": "2026-11-09T08:05:00Z"},
+             {"event": "ready_for_review", "created_at": "2026-11-10T08:00:00Z"}]
+  },
+  "/repos/nordlys-labs/tide/pulls/302/reviews page 1": {
+    "next": null,
+    "body": [
+      {"user": {"login": "ana-lima", "type": "User"}, "state": "COMMENTED", "submitted_at": "2026-11-10T12:00:00Z"},
+      {"user": {"login": "ben-osei", "type": "User"}, "state": "APPROVED", "submitted_at": "2026-11-10T13:00:00Z"},
+      {"user": {"login": "ben-osei", "type": "User"}, "state": "COMMENTED", "submitted_at": "2026-11-10T14:00:00Z"}
+    ]
+  },
+  "/repos/nordlys-labs/tide/pulls/303/reviews page 1": {
+    "next": null,
+    "body": [
+      {"user": {"login": "chen-wu", "type": "User"}, "state": "COMMENTED", "submitted_at": "2026-11-12T08:00:00Z"},
+      {"user": {"login": "ana-lima", "type": "User"}, "state": "PENDING"}
+    ]
+  },
+  "/repos/nordlys-labs/tide/pulls/304/reviews page 1": {
+    "next": null,
+    "body": [{"user": {"login": "chen-wu", "type": "User"}, "state": "APPROVED", "submitted_at": "2026-11-10T06:30:00Z"}]
+  },
+  "/repos/nordlys-labs/tide/pulls/306/reviews page 1": {
+    "next": null,
+    "body": [
+      {"user": {"login": "coderabbitai[bot]", "type": "Bot"}, "state": "COMMENTED", "submitted_at": "2026-11-13T09:05:00Z"},
+      {"user": {"login": "ben-osei", "type": "User"}, "state": "APPROVED", "submitted_at": "2026-11-19T09:00:00Z"}
+    ]
+  },
+  "/repos/nordlys-labs/tide/issues page 1": {
+    "next": null,
+    "body": [
+      {"number": 306, "pull_request": {}, "user": {"login": "ana-lima", "type": "User"},
+       "created_at": "2026-11-13T09:00:00Z", "closed_at": null, "updated_at": "2026-12-01T10:00:00Z"},
+      {"number": 404, "user": {"login": "elif-sahin", "type": "User"}, "created_at": "2026-11-14T08:00:00Z",
+       "closed_at": "2026-11-17T08:00:00Z", "updated_at": "2026-11-17T08:00:00Z"},
+      {"number": 403, "user": {"login": "dara-quinn", "type": "User"}, "created_at": "2026-11-03T08:00:00Z",
+       "closed_at": "2026-11-12T08:00:00Z", "updated_at": "2026-11-12T08:00:00Z"},
+      {"number": 402, "user": {"login": "renovate[bot]", "type": "Bot"}, "created_at": "2026-11-11T08:00:00Z",
+       "closed_at": null, "updated_at": "2026-11-11T08:00:00Z"},
+      {"number": 401, "user": {"login": "dara-quinn", "type": "User"}, "created_at": "2026-11-10T08:00:00Z",
+       "closed_at": null, "updated_at": "2026-11-10T08:00:00Z"}
+    ]
+  }
+}
