@@ -61,13 +61,8 @@ async def test_a_report_that_passes_is_saved_with_numbers_from_code(nine_weeks_d
     assert saved["evidence"][0] == {"id": WAIT, "value": 49.0, "unit": "hours", "n": 12, "judgment": judgment,
                                     "step": 0, "tool": "first_message"}  # fmt: skip
     run = saved["run"]
-    assert (run["kind"], run["reason"], run["model_turns"], run["tool_calls"], run["repairs"]) == (
-        "model",
-        None,
-        2,
-        3,
-        0,
-    )
+    assert (run["kind"], run["reason"], run["model_turns"], run["repairs"]) == ("model", None, 2, 0)
+    assert (run["read_tool_calls"], run["submissions"]) == (2, 1)  # the look's two calls, then the one report
     # Two turns of 2,000 input and 300 output tokens: 2 x (2,000 x $4 + 300 x $20) / 1,000,000.
     assert (run["input_tokens"], run["output_tokens"], run["cost_usd"]) == (4000, 600, 0.028)
 
@@ -106,6 +101,8 @@ async def test_a_tool_call_past_the_cap_gets_an_error_and_the_run_goes_on(nine_w
     results = model.requests[1]["messages"][-1]["content"]
     assert [result.get("is_error", False) for result in results] == [False, False, True]
     assert results[2]["content"] == "No tool calls are left: the cap is 2. Call submit_report now."
+    # The record counts the two calls that ran and the one report, not the call refused at the cap.
+    assert (saved["run"]["read_tool_calls"], saved["run"]["submissions"]) == (2, 1)
     # A model that never stops calling tools still meets the cap on turns.
     endless, _ = await investigate(nine_weeks_db, [three, three, three], max_tool_calls=2, max_turns=2)
     assert endless["run"]["reason"] == "max_turns"
@@ -113,7 +110,8 @@ async def test_a_tool_call_past_the_cap_gets_an_error_and_the_run_goes_on(nine_w
 
 async def test_one_failed_check_gets_exactly_one_repair_turn(nine_weeks_db: Path) -> None:
     saved, model = await investigate(nine_weeks_db, [Turn(calls=[("submit_report", DIGIT)]), SUBMIT])
-    assert model is not None and (saved["run"]["kind"], saved["run"]["repairs"]) == ("model", 1)
+    run = saved["run"]
+    assert model is not None and (run["kind"], run["repairs"], run["submissions"]) == ("model", 1, 2)
     repair = model.requests[1]["messages"][-1]["content"][0]
     assert repair["is_error"] and "- meaning has a digit outside a placeholder." in repair["content"]
     assert saved["run"]["checker_errors"][1] == []

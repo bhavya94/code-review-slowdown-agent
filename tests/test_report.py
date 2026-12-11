@@ -1,5 +1,6 @@
 """The report shape and the fixed cause list."""
 
+from dataclasses import replace
 from typing import Any, get_args
 
 import pytest
@@ -115,5 +116,7 @@ def test_a_mix_shift_needs_a_slow_group_in_the_run() -> None:
     fast = judged("median_first_review_wait_hours/size_band:l", 1.0, 1.0, 0.0, "usual")
     assert mix.support_gap([LARGE_SHARE], ledger(WAIT, fast)) is not None  # usually faster than the whole period
     assert mix.support_gap([LARGE_SHARE], ledger(WAIT)) is not None  # the group's wait was never read
+    # The field asks for the slow group, not the name: without it, the share alone is enough.
+    assert replace(mix, slow_group=False).support_gap([LARGE_SHARE], ledger(WAIT)) is None
     too_small = judged("median_first_review_wait_hours/all:all", 40.0, 1.65, 0.0, "too_few")
     assert CAUSES["sample_too_small"].support_gap([too_small], ledger(too_small)) is None

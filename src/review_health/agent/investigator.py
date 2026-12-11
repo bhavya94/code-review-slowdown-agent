@@ -56,6 +56,7 @@ class Investigator:
         self._on_step = on_step
         self.steps: list[Step] = []
         self.checker_errors: list[list[str]] = []
+        self.read_tool_calls = 0  # each counts against the cap: a bad call too, a call refused at the cap not
 
     async def run(self, finding: Finding, period: Period) -> dict[str, Any]:
         """Investigate the finding and return the saved report: text, confidence, evidence and the run record."""
@@ -84,7 +85,7 @@ class Investigator:
 
     async def _loop(self, model: ModelClient, first: str) -> Report | str:
         messages: list[Any] = [{"role": "user", "content": first}]
-        turns = tool_calls = 0
+        turns = 0
         reminded = False
         while True:
             if turns == self._rules.max_turns:
@@ -104,12 +105,12 @@ class Investigator:
             results = []
             for call in reply.calls:
                 started = time.monotonic()
-                if call.name != "submit_report" and tool_calls == self._rules.max_tool_calls:
+                if call.name != "submit_report" and self.read_tool_calls == self._rules.max_tool_calls:
                     result = ToolResult(
-                        error=f"No tool calls are left: the cap is {tool_calls}. Call submit_report now."
+                        error=f"No tool calls are left: the cap is {self.read_tool_calls}. Call submit_report now."
                     )
                 else:
-                    tool_calls += call.name != "submit_report"
+                    self.read_tool_calls += call.name != "submit_report"
                     result = await self._tools.call(call.name, call.input, step=len(self.steps) + 1)
                 error = result.error
                 if result.report is not None:
@@ -152,7 +153,8 @@ class Investigator:
         return {"kind": "model" if isinstance(outcome, Report) else "template",
                 "reason": None if isinstance(outcome, Report) else outcome,
                 "steps": len(self.steps), "model_turns": sum(step.kind == "model" for step in self.steps),
-                "tool_calls": sum(step.kind == "tool" for step in self.steps),
+                "read_tool_calls": self.read_tool_calls,
+                "submissions": sum(step.tool == "submit_report" for step in self.steps),
                 "repairs": len([errors for errors in self.checker_errors if errors]),
                 "checker_errors": self.checker_errors, **asdict(usage), "cost_usd": round(self._meter.spent, 6),
                 "wall_seconds": round(seconds, 3), "model": self._model.model_id if self._model else None,
