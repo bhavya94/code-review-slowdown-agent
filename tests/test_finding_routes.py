@@ -1,12 +1,17 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import httpx
 
+from review_health.agent.render import shown
 from review_health.api.app import create_app
 from review_health.config import Settings
+from review_health.store.records import PullRequest
+from review_health.store.store import Store
 
 FINDING = "/v1/repos/nordlys-labs/tide/review-health"
 ROWS = "/v1/repos/nordlys-labs/tide/pull-requests"
@@ -70,3 +75,45 @@ async def test_bad_dates_get_422_and_an_uncovered_period_gets_409(nine_weeks_db:
     assert later.json()["error"]["details"]["synced_through"] == "2026-11-20T00:00:00Z"
     assert never_synced.status_code == 409
     assert never_synced.json()["error"]["details"] == {"covered_from": None, "synced_through": None}
+
+
+def strings(fact: dict[str, Any], center: float | None = None, score: float | None = None) -> dict[str, str]:
+    """What the renderer writes for a fact: its value and its n, and its center and score when it has them."""
+    found = {"fact": shown(fact["value"], fact["unit"]), "n": shown(fact["n"], "count")}
+    found |= {"center": shown(center, fact["unit"])} if center is not None else {}
+    return found | ({"score": shown(score, "count")} if score is not None else {})
+
+
+async def test_each_fact_of_the_finding_comes_with_the_renderers_strings(nine_weeks_db: Path) -> None:
+    store = await Store.open(nine_weeks_db)  # issues turned off: the two issue signals are not available
+    state = await store.read_sync_state("nordlys-labs/tide")
+    assert state is not None
+    await store.upsert([replace(state, has_issues=False)])
+    await store.close()
+    async with service(nine_weeks_db) as client:
+        finding = (await client.get(FINDING, params=WEEK)).json()
+    signals = {entry["signal"]: entry for entry in finding["signals"]}
+    assert [entry["signal"] for entry in finding["signals"]
+            if entry["shown"] != strings(entry["fact"], entry["center"], entry["score"])] == []  # fmt: skip
+    assert [past for entry in finding["signals"] for past in entry["baseline"] if past["shown"] != strings(past)] == []
+    assert signals["median_first_review_wait_hours"]["shown"] == {"fact": "49 hours", "n": "12", "center": "5 hours",
+                                                                  "score": "44"}  # fmt: skip
+    assert signals["median_first_review_wait_hours"]["baseline"][0]["shown"] == {"fact": "5 hours", "n": "12"}
+    assert (signals["issues_opened"]["status"], signals["issues_opened"]["shown"]) == (
+        "not_available", {"fact": "not available", "n": "0"})  # fmt: skip
+
+
+async def test_each_pull_request_row_comes_with_its_size_and_its_wait_as_shown(nine_weeks_db: Path) -> None:
+    opened = datetime(2026, 11, 13, 9, tzinfo=UTC)  # in the week, with no review by the sync: it still waits
+    store = await Store.open(nine_weeks_db)
+    await store.upsert([PullRequest("nordlys-labs/tide", 9300, "ana-lima", True, False, "OPEN", opened, opened, None,
+                                    None, opened, 0, 0, 1, False, False)])  # fmt: skip
+    await store.close()
+    async with service(nine_weeks_db) as client:
+        rows = (await client.get(ROWS, params=WEEK)).json()
+    waits = {row["number"]: row["first_review_wait_hours"] for row in rows}
+    expected = [{"size": shown(row["size"], "lines")} | ({"first_review_wait_hours": shown(waits[row["number"]],
+                "hours")} if waits[row["number"]] is not None else {}) for row in rows]  # fmt: skip
+    assert [row["shown"] for row in rows] == expected
+    assert (rows[0]["shown"], rows[-1]["shown"]) == ({"size": "25 lines", "first_review_wait_hours": "48 hours"},
+                                                     {"size": "0 lines"})  # fmt: skip

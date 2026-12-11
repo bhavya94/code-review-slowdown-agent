@@ -1,6 +1,5 @@
 """The renderer: code puts each number into the report's text, in place of its placeholder."""
 
-import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -20,19 +19,26 @@ def shown(value: float | None, unit: str) -> str:
     return f"{value:.2f}".rstrip("0").rstrip(".") + UNITS.get(unit, f" {unit}")
 
 
+def shown_strings(fact: Fact) -> dict[str, str]:
+    """What each placeholder kind of `fact` becomes: `fact` and `n` always, `center` and `score` when it has them."""
+    strings = {"fact": shown(fact.value, fact.unit), "n": shown(fact.n, "count")}
+    if isinstance(fact, JudgedFact) and fact.center is not None:
+        strings["center"] = shown(fact.center, fact.unit)
+    if isinstance(fact, JudgedFact) and fact.score is not None:
+        strings["score"] = shown(fact.score, "count")
+    return strings
+
+
+def shown_in_evidence(item: Mapping[str, Any]) -> dict[str, str]:
+    """`shown_strings` for one evidence item of a saved report, which holds a fact's fields and its judgment."""
+    plain, judgment = Fact(item["id"], item["value"], item["unit"], item["n"]), item["judgment"]
+    return shown_strings(plain if judgment is None else JudgedFact(**vars(plain), **judgment))
+
+
 def render_text(text: str, facts: Mapping[str, Fact]) -> str:
-    """Fill each placeholder. Run it only on a report that passed the checker, which knows every ID."""
-
-    def fill(match: re.Match[str]) -> str:
-        kind, fact = match[1], facts[match[2]]
-        if kind == "fact":
-            return shown(fact.value, fact.unit)
-        if kind == "n":
-            return shown(fact.n, "count")
-        assert isinstance(fact, JudgedFact)  # the checker refuses a center or a score of a plain fact
-        return shown(fact.center, fact.unit) if kind == "center" else shown(fact.score, "count")
-
-    return PLACEHOLDER.sub(fill, text)
+    """Fill each placeholder. Run it only on a report that passed the checker: it knows every ID, and it refuses a
+    center or a score that a fact does not have."""
+    return PLACEHOLDER.sub(lambda match: shown_strings(facts[match[2]])[match[1]], text)
 
 
 def render(report: Report, facts: Mapping[str, Fact]) -> dict[str, Any]:

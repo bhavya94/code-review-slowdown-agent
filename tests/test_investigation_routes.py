@@ -12,6 +12,7 @@ from typing import Any
 
 import httpx
 
+from review_health.agent.checker import PLACEHOLDER
 from review_health.agent.model import FakeModel, Turn
 from review_health.api.app import create_app
 from review_health.config import Settings
@@ -142,3 +143,26 @@ async def test_the_list_refuses_bad_dates(nine_weeks_db: Path) -> None:
         no_such_day = await client.get(START, params={"from": "2026-11-31", "to": "2026-12-07"})
     assert [(reply.status_code, reply.json()["error"]["code"]) for reply in (too_short, no_such_day)] == [
         (422, "invalid_period"), (422, "invalid_request")]  # fmt: skip
+
+
+async def test_each_evidence_item_shows_the_text_that_the_renderer_wrote(nine_weeks_db: Path) -> None:
+    longest = "first_review_wait_hours/pr:9098/2026-11-09..2026-11-16"
+    report = {**REPORT,
+              "summary": f"The median wait rose to {{{{fact:{WAIT}}}}} from a usual {{{{center:{WAIT}}}}}, a score of "
+                         f"{{{{score:{WAIT}}}}} over {{{{n:{WAIT}}}}} pull requests.",
+              "actions": [f"Look first at the pull request that waited {{{{fact:{longest}}}}}."]}  # fmt: skip
+    model = FakeModel([Turn(calls=[("list_pull_requests", {"order": "longest_wait", "limit": 1})]),
+                       Turn(calls=[("submit_report", report)])])  # fmt: skip
+    async with service(nine_weeks_db, model) as client:
+        started = await client.post(START, params=WEEK)
+        saved = (await finished(client, started.json()["id"]))["report"]
+    shown = {item["id"]: item["shown"] for item in saved["evidence"]}
+
+    def texts(body: dict[str, Any]) -> list[str]:
+        return [body["summary"], *(check["reason"] for check in body["checks"]), body["meaning"], *body["actions"]]
+
+    # What a page does: each placeholder becomes its fact's shown string for that kind.
+    filled = [PLACEHOLDER.sub(lambda match: shown[match[2]][match[1]], text) for text in texts(saved["report"])]
+    assert filled == texts(saved["rendered"]) and saved["run"]["kind"] == "model"
+    assert shown[WAIT] == {"fact": "49 hours", "n": "12", "center": "5 hours", "score": "44"}
+    assert shown[longest] == {"fact": "50 hours", "n": "1"}  # a plain fact has no center and no score
