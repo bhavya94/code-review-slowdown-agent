@@ -1,13 +1,16 @@
 """The app factory."""
 
+import hashlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.responses import Response
+from starlette.types import Scope
 
 from review_health.agent.anthropic_model import AnthropicModel
 from review_health.agent.confidence import ConfidenceTable
@@ -25,6 +28,26 @@ PAGE = Path(__file__).with_name("page")
 CSP = "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 """The page's own policy: its script, style and data come from this origin only, and no inline script or style runs.
 `/docs` loads from a CDN, so the policy is on the page alone."""
+LONG_CACHE = "public, max-age=31536000, immutable"
+
+
+def static_version(folder: Path) -> str:
+    """A short hash of every file under `folder`, by path and content, so it changes whenever a file changes."""
+    digest = hashlib.sha256()
+    for path in sorted(item for item in folder.rglob("*") if item.is_file()):
+        digest.update(path.relative_to(folder).as_posix().encode() + b"\0" + path.read_bytes() + b"\0")
+    return digest.hexdigest()[:12]
+
+
+class VersionedFiles(StaticFiles):
+    """The page's static files, under a path that names their version. A new version has a new path, so a browser
+    may keep each file for a year and never runs an old script with a new page."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        if response.status_code in (200, 304):
+            response.headers["Cache-Control"] = LONG_CACHE
+        return response
 
 
 def create_app(
@@ -67,11 +90,15 @@ def create_app(
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.get("/", include_in_schema=False)
-    async def page() -> FileResponse:
-        return FileResponse(PAGE / "index.html", headers={"Content-Security-Policy": CSP})
+    # The version is worked out once, at start-up. The page names it in each static link and is always checked again.
+    version = static_version(PAGE / "static")
+    html = (PAGE / "index.html").read_text().replace('"/static/', f'"/static/{version}/')
 
-    app.mount("/static", StaticFiles(directory=PAGE / "static"), name="static")
+    @app.get("/", include_in_schema=False)
+    async def page() -> HTMLResponse:
+        return HTMLResponse(html, headers={"Content-Security-Policy": CSP, "Cache-Control": "no-cache"})
+
+    app.mount(f"/static/{version}", VersionedFiles(directory=PAGE / "static"), name="static")
 
     app.include_router(sync_routes.router)
     app.include_router(finding_routes.router)
