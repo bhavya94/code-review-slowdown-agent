@@ -19,7 +19,7 @@ from review_health.agent.confidence import TABLE, ConfidenceTable
 from review_health.agent.investigation_file import InvestigationFile
 from review_health.agent.prompt import PROMPT_VERSION
 from review_health.api.app import create_app
-from review_health.bench import broken, cases, confidence, evals, gate, judge_runner, judge_scores
+from review_health.bench import bakeoff, broken, cases, confidence, evals, gate, judge_runner, judge_scores
 from review_health.bench.config import SETS, BenchConfig, HeldOutClosed
 from review_health.bench.detection import MOST_FLAGS, DetectorScores, choose, flagged, sweep
 from review_health.bench.history import History
@@ -77,6 +77,7 @@ HANDLERS: dict[tuple[str, str | None], Handler] = {
     ("bench", "confidence"): lambda settings, args: _confidence(settings),
     ("bench", "table"): lambda settings, args: asyncio.run(_table(settings)),
     ("bench", "evals"): lambda settings, args: asyncio.run(_evals(settings)),
+    ("bench", "bakeoff"): lambda settings, args: asyncio.run(_bakeoff(settings)),
     ("bench", "broken"): lambda settings, args: _broken(),
     ("bench", "gate"): lambda settings, args: asyncio.run(_gate(settings, args.update)),
     ("bench", "run"): lambda settings, args: asyncio.run(
@@ -137,6 +138,7 @@ def _bench_parser(commands: Commands) -> None:
     benches.add_parser("confidence", help="fit the confidence table on the tuning runs, and write it")
     benches.add_parser("table", help="every score of every open set, as one table, with no model")
     benches.add_parser("evals", help="write config/evals.json: the held-out figures that the page's Evals tab shows")
+    benches.add_parser("bakeoff", help="the robust score against five classic methods; write bench/bakeoff.json")
     benches.add_parser("broken", help="write bench/judge/broken.jsonl: good reports, each broken on purpose, by code")
     gated = benches.add_parser("gate", help="compare every score with bench/baseline.json; exit 1 if one fell")
     gated.add_argument("--update", action="store_true", help="write the current scores as the new baseline")
@@ -417,6 +419,68 @@ async def _evals(settings: Settings) -> int:
     print(f"Wrote {evals.EVALS.name}: the {evals.SET} set, prompt version {summary['prompt_version']}.")
     print(json.dumps(evals.shown(summary), indent=2))
     return 0
+
+
+async def _bakeoff(settings: Settings) -> int:
+    """`bench bakeoff`: each method under one threshold rule, on layer 1's planted slowdowns. No model runs."""
+    config = BenchConfig.load()
+    try:
+        tune, held = [await _bakeoff_samples(settings, config, name) for name in SETS]
+    except HeldOutClosed as closed:
+        print(closed)
+        return 2
+    summary = bakeoff.summary(tune, held, settings.detector)
+    path = config.root / bakeoff.BAKEOFF.name
+    bakeoff.write(summary, path)
+    _bakeoff_table(summary)
+    print(f"\nWrote {path.relative_to(config.root.parent)}.")
+    return 0
+
+
+async def _bakeoff_samples(settings: Settings, config: BenchConfig, name: str) -> bakeoff.Samples:
+    repos = config.repos(name)
+    slowdowns = [case for case in cases.read(config.cases_file(name)) if case.plant == "slowdown"]
+    history = await History.open([config.snapshot(repo) for repo in repos], settings.detector)
+    try:
+        return await bakeoff.gather(history, config, repos, slowdowns, settings.detector)
+    finally:
+        await history.close()
+
+
+def _bakeoff_table(summary: dict[str, Any]) -> None:
+    rows, sizes = summary["rows"], [f"held-out {size}x" for size in summary["rows"][0]["recall"]]
+    print("The bake-off: six ways to score the wait for a first review against its 8 baseline periods, on layer 1's "
+          "planted slowdowns and untouched periods. Each share has its count and a 90% Wilson interval.")  # fmt: skip
+    print(f"The rule, the same for every method. {summary['rule']} {summary['flat']}\n")
+    _bakeoff_rows(rows, ["tuning recall", "tuning false flags", *sizes, "held-out false flags"])
+    print(f"\nOptimistic, so kept apart. {summary['budget_rule']}\n")
+    _bakeoff_rows(summary["budget"], [*sizes, "held-out false flags"])
+    n = next(iter(rows[0]["recall"].values()))[1]
+    print("\nWhat these figures cannot say:")
+    print("- The held-out set was opened once already, for the first bench results. This is its second use.")
+    print("- An untouched period is real history, and may hold a real slowdown. So a false flag may be a true one.")
+    print("- The cases sit in periods that were quiet under the product at 5.0. That choice used the robust score.")
+    print(f"- With {n} cases of a size, a gap of 3 or 4 cases is not shown to be real. The held-out differences that "
+          "are larger than the intervals, where two 90% Wilson intervals do not overlap:")  # fmt: skip
+    for view, label in (("rule", "under the rule"), ("budget", "in the optimistic view")):
+        for line in summary["apart"][view] or ["none"]:
+            print(f"    {label}: {line}")
+    print(f"\nThe reading: {summary['reading']}")
+
+
+def _bakeoff_rows(rows: list[dict[str, Any]], headers: list[str]) -> None:
+    wide = 24
+    print((f"{'method':<26}{'threshold':>9}  " + "".join(f"{header:<{wide}}" for header in headers)).rstrip())
+    for row in rows:
+        tuned = [row["tune"]["recall"], row["tune"]["false_flags"]] if "tune" in row else []
+        cells = [*tuned, *row["recall"].values(), row["false_flags"]]
+        print((f"{bakeoff.name_of(row):<26}{bakeoff.threshold_text(row['threshold']):>9}  "
+               + "".join(f"{_wilson(cell):<{wide}}" for cell in cells)).rstrip())  # fmt: skip
+
+
+def _wilson(counts: list[int]) -> str:
+    low, high = bakeoff.wilson(*counts)
+    return f"{counts[0]} of {counts[1]} [{low:.2f}, {high:.2f}]"
 
 
 async def _gate(settings: Settings, update: bool) -> int:

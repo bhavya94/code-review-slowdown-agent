@@ -1,0 +1,405 @@
+{
+  "rule": "On the tuning repositories only: the threshold that flags the most planted slowdowns, all sizes together, among the thresholds that flag at most 5% of untouched periods. A tie goes to fewer false flags. The threshold sits halfway between the lowest score that it flags and the next score below.",
+  "flat": "Where a spread is zero, a value above the baseline scores +inf, so each threshold flags it; one at it scores 0.",
+  "budget_rule": "On the held-out repositories: the same rule, with at most 1 false flag in the held-out untouched periods. It is tuned on the held-out set itself, so its recall is optimistic.",
+  "rows": [
+    {
+      "method": "robust",
+      "label": "robust score",
+      "threshold": 5.0,
+      "recall": {
+        "1.5": [
+          3,
+          38
+        ],
+        "2": [
+          6,
+          38
+        ],
+        "3": [
+          18,
+          38
+        ]
+      },
+      "false_flags": [
+        1,
+        48
+      ],
+      "chosen_by": "the product",
+      "tune": {
+        "recall": [
+          9,
+          75
+        ],
+        "false_flags": [
+          5,
+          48
+        ]
+      }
+    },
+    {
+      "method": "robust",
+      "label": "robust score",
+      "threshold": 12.74393442794744,
+      "recall": {
+        "1.5": [
+          0,
+          38
+        ],
+        "2": [
+          0,
+          38
+        ],
+        "3": [
+          2,
+          38
+        ]
+      },
+      "false_flags": [
+        0,
+        48
+      ],
+      "chosen_by": "the rule",
+      "tune": {
+        "recall": [
+          2,
+          75
+        ],
+        "false_flags": [
+          1,
+          48
+        ]
+      }
+    },
+    {
+      "method": "robust_no_floor",
+      "label": "robust score, no floors",
+      "threshold": 12.74393442794744,
+      "recall": {
+        "1.5": [
+          0,
+          38
+        ],
+        "2": [
+          0,
+          38
+        ],
+        "3": [
+          2,
+          38
+        ]
+      },
+      "false_flags": [
+        0,
+        48
+      ],
+      "chosen_by": "the rule",
+      "tune": {
+        "recall": [
+          2,
+          75
+        ],
+        "false_flags": [
+          1,
+          48
+        ]
+      }
+    },
+    {
+      "method": "z_score",
+      "label": "z-score",
+      "threshold": 10.070437376583094,
+      "recall": {
+        "1.5": [
+          1,
+          38
+        ],
+        "2": [
+          1,
+          38
+        ],
+        "3": [
+          3,
+          38
+        ]
+      },
+      "false_flags": [
+        0,
+        48
+      ],
+      "chosen_by": "the rule",
+      "tune": {
+        "recall": [
+          0,
+          75
+        ],
+        "false_flags": [
+          1,
+          48
+        ]
+      }
+    },
+    {
+      "method": "tukey",
+      "label": "Tukey fence",
+      "threshold": 7.454394897592421,
+      "recall": {
+        "1.5": [
+          1,
+          38
+        ],
+        "2": [
+          1,
+          38
+        ],
+        "3": [
+          4,
+          38
+        ]
+      },
+      "false_flags": [
+        0,
+        48
+      ],
+      "chosen_by": "the rule",
+      "tune": {
+        "recall": [
+          1,
+          75
+        ],
+        "false_flags": [
+          2,
+          48
+        ]
+      }
+    },
+    {
+      "method": "fold_change",
+      "label": "fold change",
+      "threshold": 7.934767547055087,
+      "recall": {
+        "1.5": [
+          0,
+          38
+        ],
+        "2": [
+          1,
+          38
+        ],
+        "3": [
+          1,
+          38
+        ]
+      },
+      "false_flags": [
+        0,
+        48
+      ],
+      "chosen_by": "the rule",
+      "tune": {
+        "recall": [
+          4,
+          75
+        ],
+        "false_flags": [
+          2,
+          48
+        ]
+      }
+    },
+    {
+      "method": "beyond_range",
+      "label": "beyond the range",
+      "threshold": 2.8919887709958827,
+      "recall": {
+        "1.5": [
+          1,
+          38
+        ],
+        "2": [
+          1,
+          38
+        ],
+        "3": [
+          3,
+          38
+        ]
+      },
+      "false_flags": [
+        0,
+        48
+      ],
+      "chosen_by": "the rule",
+      "tune": {
+        "recall": [
+          0,
+          75
+        ],
+        "false_flags": [
+          1,
+          48
+        ]
+      }
+    }
+  ],
+  "budget": [
+    {
+      "method": "robust",
+      "label": "robust score",
+      "threshold": 5.2512425311538085,
+      "recall": {
+        "1.5": [
+          3,
+          38
+        ],
+        "2": [
+          6,
+          38
+        ],
+        "3": [
+          18,
+          38
+        ]
+      },
+      "false_flags": [
+        0,
+        48
+      ],
+      "chosen_by": "the held-out budget"
+    },
+    {
+      "method": "robust_no_floor",
+      "label": "robust score, no floors",
+      "threshold": 5.2512425311538085,
+      "recall": {
+        "1.5": [
+          3,
+          38
+        ],
+        "2": [
+          6,
+          38
+        ],
+        "3": [
+          18,
+          38
+        ]
+      },
+      "false_flags": [
+        0,
+        48
+      ],
+      "chosen_by": "the held-out budget"
+    },
+    {
+      "method": "z_score",
+      "label": "z-score",
+      "threshold": 3.4375507466338178,
+      "recall": {
+        "1.5": [
+          6,
+          38
+        ],
+        "2": [
+          12,
+          38
+        ],
+        "3": [
+          21,
+          38
+        ]
+      },
+      "false_flags": [
+        1,
+        48
+      ],
+      "chosen_by": "the held-out budget"
+    },
+    {
+      "method": "tukey",
+      "label": "Tukey fence",
+      "threshold": 2.4847462562516487,
+      "recall": {
+        "1.5": [
+          4,
+          38
+        ],
+        "2": [
+          13,
+          38
+        ],
+        "3": [
+          22,
+          38
+        ]
+      },
+      "false_flags": [
+        1,
+        48
+      ],
+      "chosen_by": "the held-out budget"
+    },
+    {
+      "method": "fold_change",
+      "label": "fold change",
+      "threshold": 2.7228736058243515,
+      "recall": {
+        "1.5": [
+          3,
+          38
+        ],
+        "2": [
+          8,
+          38
+        ],
+        "3": [
+          18,
+          38
+        ]
+      },
+      "false_flags": [
+        1,
+        48
+      ],
+      "chosen_by": "the held-out budget"
+    },
+    {
+      "method": "beyond_range",
+      "label": "beyond the range",
+      "threshold": 0.737542170803434,
+      "recall": {
+        "1.5": [
+          4,
+          38
+        ],
+        "2": [
+          10,
+          38
+        ],
+        "3": [
+          20,
+          38
+        ]
+      },
+      "false_flags": [
+        1,
+        48
+      ],
+      "chosen_by": "the held-out budget"
+    }
+  ],
+  "apart": {
+    "rule": [
+      "recall at 2x: robust score (product) 6 of 38, robust score 0 of 38",
+      "recall at 2x: robust score (product) 6 of 38, robust score, no floors 0 of 38",
+      "recall at 3x: robust score (product) 18 of 38, robust score 2 of 38",
+      "recall at 3x: robust score (product) 18 of 38, robust score, no floors 2 of 38",
+      "recall at 3x: robust score (product) 18 of 38, z-score 3 of 38",
+      "recall at 3x: robust score (product) 18 of 38, Tukey fence 4 of 38",
+      "recall at 3x: robust score (product) 18 of 38, fold change 1 of 38",
+      "recall at 3x: robust score (product) 18 of 38, beyond the range 3 of 38"
+    ],
+    "budget": []
+  },
+  "reading": "The rule allows 5% false flags on the tuning set, where the product at 5.0 has 5 of 48. Under the rule, the best method held out, Tukey fence, flags 4 of 38 slowdowns of 3x, against 18 of 38 for the product: a difference larger than the 90% intervals. Tuned on the held-out set to at most 1 false flag, Tukey fence flags 22 of 38, and the robust score 18 of 38: within the 90% intervals."
+}

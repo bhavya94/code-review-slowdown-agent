@@ -17,7 +17,7 @@ from review_health.agent.confidence import ConfidenceTable
 from review_health.agent.model import ModelClient
 from review_health.agent.registry import Investigations
 from review_health.api import errors, evals_routes, finding_routes, investigation_routes, setup_routes, sync_routes
-from review_health.bench import evals
+from review_health.bench import bakeoff, evals
 from review_health.bench.bundled import Bundled
 from review_health.config import Settings
 from review_health.finding.service import FindingService
@@ -72,6 +72,7 @@ def create_app(
         app.state.store, app.state.registry = store, registry
         app.state.settings, app.state.bundled = settings, Bundled(store)
         app.state.evals = evals.read()  # the bench's figures, written by `review-health bench evals`
+        app.state.bakeoff = bakeoff.read()  # the detector bake-off, written by `review-health bench bakeoff`
         app.state.findings = findings = FindingService(store, settings.detector)
         key = settings.anthropic_api_key
         real = AnthropicModel(key, settings.agent) if model is None and key else None
