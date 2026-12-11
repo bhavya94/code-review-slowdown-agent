@@ -1,4 +1,5 @@
-// The Evals tab: the detector's dots, the three-model table, the judge and the stored runs, from GET /v1/evals.
+// The Evals tab: the detector's dots, the bake-off, the three-model table, the judge and the stored runs, from
+// GET /v1/evals. The tiles go in the order of the system: statistics first, then the agent, then the judge.
 // Every figure is the reply's own text. The rubric's short names, the kinds of break and the three arms of the
 // three-way test are fixed text; a part with no data yet says "pending".
 
@@ -39,6 +40,19 @@ function judge(J) {
       el("div", {}, el("h4", { text: "3 · Does it agree with a person?" }), person)));
 }
 
+/** The bake-off's tile: the product's method against five classic ones, each with the threshold its rule chose. */
+function bakeoff(B) {
+  const head = [el("span", { class: "label", text: "The bake-off · six ways to find the outlier, no model" }), el("h3", { text: "Would a simpler method find more?" }),
+    el("p", { class: "jlede", text: "One could find the outlier with a simpler classic method too. So I scored five of them against the robust score that this tool uses, on the same planted slowdowns." })];
+  if (!B || B.status === "pending") return el("div", { class: "tile e7" }, head, pendingBox("One rule picks every method's threshold on the tuning repositories. The results go here."));
+  const sizes = Object.keys(B.methods[0].recall).slice(-2);
+  return el("div", { class: "tile e7" }, head,
+    el("div", { class: "dense" }, table(["Method", "Threshold", ...sizes.map((s) => `Found at ${s}`), "False flags"],
+      B.methods.map((m) => [m.chosen_by === "the product" ? `${name(m.label)}, as the product has it` : name(m.label), m.threshold, ...sizes.map((s) => m.recall[s]), m.false_flags]))),
+    el("p", { class: "jfine", text: "Every row but the first has its threshold from one rule, set on the tuning repositories only." }),
+    el("p", { class: "reading", text: B.reading }));
+}
+
 /** Builds the tab into `host` from the evals reply `E`, or says why there is none. */
 export function evals(host, E, problem) {
   if (!E) return host.append(el("div", { class: "pending mt16" }, el("b", { text: "pending" }), problem));
@@ -49,12 +63,13 @@ export function evals(host, E, problem) {
     el("div", { class: "tile e5" }, el("span", { class: "label", text: "Layer 1 · statistics, no model" }), el("h3", { text: "Does it find the slowdown?" }),
       dots(hit, all, "y"), el("p", { text: `${E.detector.flagged} planted slowdowns of 3 times were flagged.` }),
       dots(bad, quiet, "bad"), el("p", { text: `${E.detector.false_flags} quiet periods were flagged by mistake.` })),
+    bakeoff(E.bakeoff),
     el("div", { class: "tile e7 bg-eval" }, el("span", { class: "label", text: "Layer 3 · the agent, on repositories it never saw" }), el("h3", { text: "Does it name the right cause?" }),
       table(["Model", "Right cause", "Holds back", "First try", "Cost", "Time"], E.agent.map((a) => [a.model, a.cause, a.restraint, a.first_try, a.cost, a.seconds]))),
-    judge(E.judge),
     el("div", { class: "tile e5" }, el("span", { class: "label", text: "The three-way test" }), el("h3", { text: "Does the agent loop earn its keep?" }),
       el("ol", { class: "rub" }, ARMS.map((a) => el("li", { text: a }))),
       E.ablation.status === "pending" ? pendingBox("The same cases, three ways, graded by the planted cause and by the judge.") : null),
-    el("div", { class: "tile e7 bg-hot" }, el("span", { class: "label", text: `From ${E.runs.count} stored runs · ${E.runs.cost} in all` }), el("h3", { text: "What is weak, said plainly" }),
+    judge(E.judge),
+    el("div", { class: "tile e12 bg-hot" }, el("span", { class: "label", text: `From ${E.runs.count} stored runs · ${E.runs.cost} in all` }), el("h3", { text: "What is weak, said plainly" }),
       el("ul", { class: "weak" }, E.weak.map((w) => el("li", { text: w }))))));
 }
