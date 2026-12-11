@@ -1,7 +1,8 @@
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -96,6 +97,18 @@ async def test_bad_dates_get_422_and_an_uncovered_period_gets_409(nine_weeks_db:
     assert later.json()["error"]["details"]["synced_through"] == "2026-11-20T00:00:00Z"
     assert never_synced.status_code == 409
     assert never_synced.json()["error"]["details"] == {"covered_from": None, "synced_through": None}
+
+
+async def test_a_period_whose_baseline_starts_before_the_store_says_how_much_history_to_sync(
+    nine_weeks_db: Path,
+) -> None:
+    async with service(nine_weeks_db) as client:
+        reply = await client.get(FINDING, params={"from": "2026-11-02", "to": "2026-11-16"})  # 14 days
+    message = reply.json()["error"]["message"]
+    days = int(match[1]) if (match := re.search(r"--history-days (\d+)", message)) else 0
+    first = datetime(2026, 7, 13, tzinfo=UTC)  # 8 times 14 days before the period: before the store's 2026-09-14
+    assert (reply.status_code, "into a new store" in message) == (409, True)
+    assert datetime.now(UTC) - timedelta(days=days) <= first < datetime.now(UTC) - timedelta(days=days - 1)
 
 
 def strings(fact: dict[str, Any], center: float | None = None, score: float | None = None) -> dict[str, str]:

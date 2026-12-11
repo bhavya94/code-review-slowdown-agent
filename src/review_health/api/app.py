@@ -95,6 +95,17 @@ def create_app(
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
+    _add_pages(app)
+    app.include_router(setup_routes.router)
+    app.include_router(sync_routes.router)
+    app.include_router(finding_routes.router)
+    app.include_router(investigation_routes.router)
+    app.include_router(evals_routes.router)
+    return app
+
+
+def _add_pages(app: FastAPI) -> None:
+    """The two pages, and their static files under a path that names their version."""
     # The version is worked out once, at start-up. Each page names it in each static link and is always checked again.
     version = static_version(PAGE / "static")
     pages = {name: (PAGE / name).read_text().replace('"/static/', f'"/static/{version}/')
@@ -110,10 +121,3 @@ def create_app(
         return HTMLResponse(pages["how.html"], headers={"Content-Security-Policy": CSP, "Cache-Control": "no-cache"})
 
     app.mount(f"/static/{version}", VersionedFiles(directory=PAGE / "static"), name="static")
-
-    app.include_router(setup_routes.router)
-    app.include_router(sync_routes.router)
-    app.include_router(finding_routes.router)
-    app.include_router(investigation_routes.router)
-    app.include_router(evals_routes.router)
-    return app

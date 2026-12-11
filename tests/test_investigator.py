@@ -7,10 +7,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fake_model import FakeModel, Turn
 
 from review_health.agent.investigator import Investigator
 from review_health.agent.meter import CostMeter
-from review_health.agent.model import FakeModel, ModelError, Turn
+from review_health.agent.model import ModelError
 from review_health.agent.tools import Ledger, Tools
 from review_health.config import Settings
 from review_health.finding.service import FindingService

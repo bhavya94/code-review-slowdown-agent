@@ -17,7 +17,7 @@ from review_health.store.store import Store
 
 BUNDLED = ["astral-sh/ruff", "astral-sh/uv", "django/django", "pydantic/pydantic", "pytest-dev/pytest",
            "scikit-learn/scikit-learn"]  # fmt: skip
-TOKEN, KEY = "ghp_token-for-this-test-only", "sk-ant-key-for-this-test-only"
+TOKEN, KEY = "ghp_token-for-this-test-only", "sk-ant-fake-key"  # the README's secret scan matches neither
 
 
 @asynccontextmanager

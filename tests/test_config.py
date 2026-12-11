@@ -1,9 +1,34 @@
+import ast
+import re
+import subprocess
+import sys
+import tomllib
 from pathlib import Path
 
 from review_health.config import Price, Settings
 
 TOKEN = "fake-token-for-tests"
 KEY = "fake-model-key-for-tests"
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_each_package_that_the_source_imports_is_a_declared_dependency() -> None:
+    imported = set()
+    for path in (ROOT / "src").rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Import):
+                imported |= {alias.name.split(".")[0] for alias in node.names}
+            elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                imported.add(node.module.split(".")[0])
+    declared = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["dependencies"]
+    assert imported - set(sys.stdlib_module_names) - {"review_health"} == {re.split("[<>=]", d)[0] for d in declared}
+
+
+def test_no_tracked_file_holds_a_string_that_the_readme_secret_scan_matches() -> None:
+    pattern = re.search(r"^P='(.+)'$", (ROOT / "README.md").read_text(), re.MULTILINE)
+    assert pattern is not None
+    found = subprocess.run(["git", "grep", "--text", "-c", "-E", pattern[1]], cwd=ROOT, capture_output=True, text=True)
+    assert (found.returncode, found.stdout) == (1, "")  # git grep exits with 1 when no line matches
 
 
 def test_token_comes_from_the_environment_and_stays_hidden() -> None:
@@ -55,3 +80,9 @@ def test_bundled_patterns_sort_real_paths() -> None:
     assert all(settings.test_path.search(path) for path in tests)
     assert all(settings.docs_path.search(path) for path in docs)
     assert not any(settings.test_path.search(path) or settings.docs_path.search(path) for path in neither)
+
+
+def test_the_fake_model_is_test_code_and_lives_under_tests() -> None:
+    defines = re.compile(r"^class (FakeModel|Turn)\b", re.MULTILINE)
+    assert [path for path in (ROOT / "src").rglob("*.py") if defines.search(path.read_text())] == []
+    assert (ROOT / "tests" / "fake_model.py").exists()

@@ -1,6 +1,7 @@
 """The demo: the committed snapshot of astral-sh/uv and its stored real report, loaded as `make demo` loads them."""
 
 import asyncio
+import subprocess
 from dataclasses import replace
 from pathlib import Path
 
@@ -82,3 +83,9 @@ async def test_after_the_button_with_no_key_the_list_still_marks_the_report_that
     # Newest first, so the template comes first. The page opens the first run whose report a model wrote.
     assert [(run["model"], run["status"], run["report_kind"]) for run in runs] == [
         ("none", "done", "template"), ("claude-opus-5-5", "done", "model")]  # fmt: skip
+
+
+def test_make_demo_serves_on_the_port_that_it_is_given_and_links_to_it() -> None:
+    for port, extra in (("8000", []), ("8010", ["PORT=8010"])):  # the default, then a port that the user gives
+        dry = subprocess.run(["make", "-n", "demo", *extra], cwd=ROOT, capture_output=True, text=True, check=True)
+        assert f"http://127.0.0.1:{port}/?repo=" in dry.stdout and dry.stdout.rstrip().endswith(f"serve --port {port}")

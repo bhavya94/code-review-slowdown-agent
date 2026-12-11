@@ -2,7 +2,9 @@
 
 from pathlib import Path
 
-from review_health.agent.model import FakeModel, ModelError, Turn, Usage
+from fake_model import FakeModel, Turn
+
+from review_health.agent.model import ModelError, Usage
 from review_health.bench import broken
 from review_health.bench.config import BenchConfig
 from review_health.bench.judge import Judge, rubric
