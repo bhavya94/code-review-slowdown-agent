@@ -175,11 +175,21 @@ td:first-child { font: 700 15px var(--body); }
 .weak { list-style: none; display: grid; gap: 10px; }
 .weak li { background: rgba(255, 255, 255, .55); border-radius: 14px; padding: 12px 16px; font-size: 15.5px; }
 .rub { margin: 6px 0 14px 1.2em; display: grid; gap: 6px; font-size: 15px; }
+.jlede { max-width: 62em; font-size: 16.5px; margin: 0; padding: 0; }
+.rubrow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 16px 0 6px; }
+.rubrow div { background: var(--bg); border-radius: 14px; padding: 10px 14px; font-size: 14px; line-height: 1.35; color: var(--muted); }
+.rubrow b { display: block; font: 700 15.5px var(--display); color: var(--ink); margin-bottom: 2px; }
+.jgrid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 26px 40px; margin-top: 22px; align-items: start; }
+.jgrid h4 { font: 700 17px/1.2 var(--display); letter-spacing: -.01em; margin-bottom: 6px; }
+.jgrid td { padding: 9px 0 9px 14px; font-size: 12.5px; } .jgrid th { padding-left: 14px; }
+.jgrid td:first-child { font: 400 14.5px/1.3 var(--body); white-space: normal; }
+.jgrid .pending { padding: 14px 16px; font-size: 14px; margin-top: 8px; }
+.jfine { font-size: 13.5px; color: var(--muted); margin-top: 10px; }
 footer { padding: 44px 0 56px; font: 12px var(--mono); color: var(--muted); }
 
 /* once inline styles in the script: the same values */
 .mb10 { margin-bottom: 10px; } .rub.mt12 { margin-top: 12px; } .pending.mt16 { margin-top: 16px; }
 .tile.bg-eval { background: var(--eval); } .tile.bg-hot { background: var(--hot-tint); }
 
-@media (max-width: 980px) { .tile, .e6, .e7, .e5 { grid-column: 1 / -1 !important; } .setup { grid-template-columns: 1fr; } .arrow { width: 18px; } .node { width: 84px; } .kpis { grid-template-columns: repeat(2, 1fr); } .turn { grid-template-columns: 1fr; gap: 8px; } .wrap { padding: 0 18px; } .top nav { display: none; } .row { grid-template-columns: 1fr 78px 96px 70px; } }
+@media (max-width: 980px) { .tile, .e6, .e7, .e5 { grid-column: 1 / -1 !important; } .setup { grid-template-columns: 1fr; } .arrow { width: 18px; } .node { width: 84px; } .kpis { grid-template-columns: repeat(2, 1fr); } .jgrid { grid-template-columns: 1fr; } .rubrow { grid-template-columns: 1fr 1fr; } .turn { grid-template-columns: 1fr; gap: 8px; } .wrap { padding: 0 18px; } .top nav { display: none; } .row { grid-template-columns: 1fr 78px 96px 70px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

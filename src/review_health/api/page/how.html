@@ -131,8 +131,8 @@
         <rect class="card" x="622" y="684" width="228" height="28" rx="14"/><text class="ink" x="736" y="702" text-anchor="middle">3 · agent · 11 of 21</text>
       </g>
       <path class="ln" d="M850 660 H892" marker-end="url(#ah)"/>
-      <g class="hit" data-k="judge" tabindex="0" role="button" aria-label="The judge with a rubric, pending">
-        <rect class="card dash" x="900" y="628" width="124" height="64" rx="16"/><text class="t" x="962" y="656" text-anchor="middle">judge</text><text x="962" y="674" text-anchor="middle">pending</text>
+      <g class="hit" data-k="judge" tabindex="0" role="button" aria-label="The judge with a rubric of five lines">
+        <rect class="card" x="900" y="628" width="124" height="64" rx="16"/><text class="t" x="962" y="656" text-anchor="middle">judge</text><text x="962" y="674" text-anchor="middle">5-line rubric</text>
       </g>
       <path class="ln" d="M1024 660 H1052" marker-end="url(#ah)"/>
       <g class="hit" data-k="gate" tabindex="0" role="button" aria-label="The gate">
@@ -860,19 +860,43 @@ cost. But they pass the checker less often on the first try.</p><h4>Why the resu
      1  named one_reviewer_stepped_back, planted bots_reviewed_instead
      1  named less_review_done, planted bots_reviewed_instead
      1  named team_did_less_overall, planted sample_too_small</pre></template>
-<template id="deep-judge"><h4>The plan for the judge</h4>
-<p>The bench grades one label today: the cause. It does not grade the explanation, and the explanation is what a reader acts on. A second model, the judge, will grade each report on a short rubric.</p>
-<table><tr><th>Rubric line</th><th>What the judge checks</th></tr>
-<tr><td>Grounded</td><td>Every claim rests on a cited fact.</td></tr>
-<tr><td>Reasoned</td><td>The cause follows from the evidence, and is not just stated.</td></tr>
-<tr><td>Honest</td><td>The report says what it does not know.</td></tr>
-<tr><td>Actionable</td><td>Each action follows from the finding.</td></tr>
-<tr><td>Clear</td><td>A busy reader gets the point in the first two sentences.</td></tr></table>
+<template id="deep-judge"><h4>The judge, and its rubric</h4>
+<p>The bench grades one label: the cause. It does not grade the explanation, and the explanation is what a reader acts on. So a second model, the judge, grades each report on five lines. Each line is pass or fail, with one sentence of reason that quotes the report.</p>
+<table><tr><th>Rubric line</th><th>Passes when</th></tr>
+<tr><td>Grounded</td><td>Every claim in the summary and the meaning rests on a cited fact, and none goes past what that fact says.</td></tr>
+<tr><td>Reasoned</td><td>The likely cause is argued from the evidence. When no cause is named, the text says why none is supported.</td></tr>
+<tr><td>Calibrated</td><td>The wording claims no more certainty than the evidence gives, and names a material doubt.</td></tr>
+<tr><td>Actionable</td><td>Each action follows from the finding and is specific enough to do.</td></tr>
+<tr><td>Clear</td><td>The first two sentences say what changed and by how much, in plain words, with no contradiction.</td></tr></table>
+<p>The judge reads the report and its cited evidence, and nothing else. It never sees the planted cause, the name of the model that wrote the report, or whether someone broke the report on purpose.</p>
 <h4>The judge is tested first</h4>
-<p>An untested judge is one more unmeasured model. So two tests come before any score is shown.</p>
-<ul class="plain"><li>Broken reports: we take real reports and break them in known ways, such as a number in the wrong sentence, or a cause that its facts do not show. We count how many faults the judge catches.</li>
-<li>Human labels: a person grades about 20 reports on the same rubric. We report how often the judge agrees.</li></ul>
-<p class="label">status · pending: neither test has run yet</p><h4>What is weak, and what comes next</h4><p>This is the ranked list from <code>NOTES.md</code>, each item with the bench count behind it.</p>
+<p>A judge is one more model that can be wrong. So three tests come before anyone trusts a score.</p>
+<ul class="plain"><li>Broken reports: code takes a good report and makes one change that should fail one line. No model writes these. We count how many the judge fails on that line.</li>
+<li>Itself: the judge grades 40 reports a second time. We count how often it gives the same grade.</li>
+<li>A person: a person grades 30 blind reports with the same rubric. The command then prints Cohen's kappa for each line.</li></ul>
+<p class="label">real output · uv run review-health bench judge-scores</p>
+<pre class="out">The broken reports: failed on the line the break should fail (the catch rate); the same reports unbroken,
+failed on that line already; and the other lines the judge failed on the broken ones.
+  kind                   line        caught          unbroken, failed already
+  unsupported_claim      grounded    1.00 (12/12)    0.75 (9/12)
+  wrong_cause            reasoned    1.00 (12/12)    0.67 (8/12)
+  certain_wording        calibrated  0.83 (10/12)    0.25 (3/12)
+  generic_actions        actionable  1.00 (12/12)    0.17 (2/12)
+  first_sentences_moved  clear       0.92 (11/12)    0.08 (1/12)
+
+Self-agreement: the reports graded twice that got the same grade both times.
+  grounded    1.00 (40/40)
+  reasoned    0.78 (31/40)
+  calibrated  0.90 (36/40)
+  actionable  0.88 (35/40)
+  clear       0.93 (37/40)
+
+Human labels: none yet.</pre>
+<ul class="plain"><li>Read the last column first. The judge fails 9 of 12 good reports on "grounded" before any break. So its 12 of 12 on that line proves little.</li>
+<li>Three breaks are caught far above that base rate: certain wording, generic actions and moved sentences.</li>
+<li>The table above leaves out the intervals that the command prints. With 12 reports for each kind, they are wide.</li>
+<li>The judge fails most real reports on "grounded". Either the reports claim things that no fact shows, or the line is too strict. Only a person's labels can tell these apart, and they are pending.</li></ul>
+<h4>What is weak, and what comes next</h4><p>This is the ranked list from <code>NOTES.md</code>, each item with the bench count behind it.</p>
 <ol>
   <li><strong>Tighten the rule for <code>one_group_got_slower</code>.</strong> 16 of the 31 wrong answers name it. In
   held-out slowdowns, the rules allow it in 20 of 27 cases.</li>
