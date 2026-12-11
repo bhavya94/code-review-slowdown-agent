@@ -19,7 +19,7 @@ from review_health.agent.confidence import TABLE, ConfidenceTable
 from review_health.agent.investigation_file import InvestigationFile
 from review_health.agent.prompt import PROMPT_VERSION
 from review_health.api.app import create_app
-from review_health.bench import bakeoff, broken, cases, confidence, evals, gate, judge_runner, judge_scores
+from review_health.bench import bakeoff, broken, cases, confidence, evals, gate, judge_runner, judge_scores, three_way
 from review_health.bench.config import SETS, BenchConfig, HeldOutClosed
 from review_health.bench.detection import MOST_FLAGS, DetectorScores, choose, flagged, sweep
 from review_health.bench.history import History
@@ -88,6 +88,9 @@ HANDLERS: dict[tuple[str, str | None], Handler] = {
     ),
     ("bench", "judge-scores"): lambda settings, args: _judge_scores(),
     ("bench", "judge-sample"): lambda settings, args: _judge_sample(args.out),
+    ("bench", "three-way-run"): lambda settings, args: asyncio.run(
+        _three_way_run(settings, args.budget, args.model, args.arm, args.limit)
+    ),
 }
 
 
@@ -155,6 +158,11 @@ def _bench_parser(commands: Commands) -> None:
     benches.add_parser("judge-scores", help="the judge's scores from the stored grades, and against human labels")
     labelling = benches.add_parser("judge-sample", help="write the 30 reports for a person to label, and their key")
     labelling.add_argument("--out", type=Path, required=True, help="the labelling set to write, such as labels.json")
+    arms = benches.add_parser("three-way-run", help="paid: the one-call arms on the held-out cases, then their grades")
+    arms.add_argument("--budget", type=float, required=True, help="the most this command may spend, in dollars")
+    arms.add_argument("--model", help="a model with a price row in the TOML file, instead of the TOML file's model")
+    arms.add_argument("--arm", choices=three_way.NEW_ARMS, help="run one arm only, instead of both")
+    arms.add_argument("--limit", type=int, help="run at most this many cases now, such as 3 to measure the cost")
 
 
 def _repo(full_name: str) -> RepoName | None:
@@ -743,4 +751,70 @@ def _confidence(settings: Settings) -> int:
     for name, found in fitted.tables.items():
         print(f"  {name}: share right {found['base_rate']}; " + ", ".join(
             f"{b} {v['right']}/{v['runs']} -> {v['confidence']}" for b, v in found["bins"].items()))  # fmt: skip
+    return 0
+
+
+async def _three_way_run(settings: Settings, budget: float, model_id: str | None, arm: str | None,
+                         limit: int | None) -> int:  # fmt: skip
+    """The paid one-call arms on the held-out cases whose loop run of the model is stored, then the judge's grades of
+    their reports: print the plan and its cost, then run and grade until done or until the budget could pass."""
+    config, judging = BenchConfig.load(), JudgeSettings.load()
+    rules = replace(settings.agent, model=model_id or settings.agent.model)
+    judge_rules = replace(settings.agent, model=judging.model, effort=judging.effort, max_tokens=judging.max_tokens,
+                          max_seconds=judging.max_seconds)  # fmt: skip
+    if rules.model not in rules.prices or judging.model not in rules.prices or settings.anthropic_api_key is None:
+        print(f"Set ANTHROPIC_API_KEY, and give {' and '.join(dict.fromkeys([rules.model, judging.model]))} a price "
+              "row in the TOML file.")  # fmt: skip
+        return 2
+    arms = [arm] if arm else list(three_way.NEW_ARMS)
+    listed = cases.read(config.cases_file(three_way.SET))
+    chosen = three_way.loop_cases(listed, read_runs(config.root / "runs.jsonl"), rules.model)
+    history = await History.open([config.snapshot(repo) for repo in config.repos(three_way.SET)], settings.detector)
+    model, judge_model = AnthropicModel(settings.anthropic_api_key, rules), None
+    try:
+        runner = three_way.ArmRunner(history, model, rules, budget)
+        todo = runner.todo(chosen, arms, limit)
+        stored = [run for run in read_runs(three_way.RUNS) if (run["model"], run["prompt_version"]) == (
+            rules.model, PROMPT_VERSION)]  # fmt: skip
+        print(f"Plan: {rules.model}, prompt version {PROMPT_VERSION}, arms {', '.join(arms)}, on the {len(chosen)} "
+              f"{three_way.SET} cases with a stored loop run of it. {len(todo)} runs to do now"
+              + (f", on the first {limit} cases that miss one." if limit else "."))  # fmt: skip
+        for name in arms:
+            costs = [run["run"]["cost_usd"] for run in stored if run["arm"] == name]
+            left, mean = sum(each == name for _, each in todo), sum(costs) / max(len(costs), 1)
+            estimate = (f"about ${left * mean:.2f}, at the measured ${mean:.4f} a run over {len(costs)} runs"
+                        if costs else "not measured yet")  # fmt: skip
+            print(f"  {name}: {left} to run; cost {estimate}.")
+        print(f"Budget ${budget:.2f}, for the runs and then the grades: a run starts only while what is spent, plus "
+              f"${runner.ceiling:.2f}, stays within it.")  # fmt: skip
+        saved = await runner.run(todo)
+        for one in saved:
+            record, case = one["run"], next(case for case in chosen if case.id == one["case"])
+            print(f"  {one['arm']:<13}{case.id}: named {one['report']['likely_cause']}, planted {case.cause}; "
+                  f"{record['kind']} {record['reason'] or ''} ${record['cost_usd']:.4f}, {record['wall_seconds']:.0f} "
+                  f"s, {record['model_turns']} turns, {record['submissions']} submissions")  # fmt: skip
+        stop = runner.stopped_at
+        if stop:
+            print(f"  Stopped before {stop[1]} on {stop[0].id}: it could pass the budget.")
+        judge_model = AnthropicModel(settings.anthropic_api_key, judge_rules)
+        grader = JudgeRunner(Judge(judge_model, rubric()), judging.model, rules.prices[judging.model],
+                             judging.max_tokens, three_way.GRADES, budget - runner.spent)  # fmt: skip
+        items = three_way.judge_items(read_runs(three_way.RUNS), rules.model, arms)
+        grades = await grader.run(grader.todo(items, 1), 1)
+        for grade in grades:
+            failed = [line for line, entry in (grade["lines"] or {}).items() if not entry["pass"]]
+            result = f"fails {', '.join(failed) or 'none'}" if grade["lines"] else f"no grade: {grade['error']}"
+            print(f"  graded {grade['set']}/{grade['case']}: {result}; ${grade['cost_usd']:.4f}")
+        if grader.stopped_at:
+            print(f"  Stopped grading before {grader.stopped_at.id}: it could pass the budget.")
+    finally:
+        await model.aclose()
+        if judge_model:
+            await judge_model.aclose()
+        await history.close()
+    runs_total = sum(run["run"]["cost_usd"] for run in read_runs(three_way.RUNS))
+    grades_total = sum(grade["cost_usd"] for grade in read_grades(three_way.GRADES))
+    print(f"Spent ${runner.spent:.4f} on {len(saved)} runs and ${grader.spent:.4f} on {len(grades)} grades now; "
+          f"${runs_total:.4f} on every stored three-way run, ${grades_total:.4f} on every three-way "
+          "grade.")  # fmt: skip
     return 0

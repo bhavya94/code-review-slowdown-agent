@@ -13,6 +13,8 @@ A one-call arm has one model turn, plus one repair turn if the checker fails. It
 
 import json
 import re
+from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 from review_health.agent.investigator import Investigator
@@ -22,6 +24,9 @@ from review_health.agent.prompt import PROMPT, PROMPT_VERSION, fact_line, first_
 from review_health.agent.tools import BY_NAME, ORDERS, SPECS, Ledger, Tools
 from review_health.bench.config import BENCH, Case
 from review_health.bench.history import History
+from review_health.bench.judge import judge_text, subject
+from review_health.bench.judge_runner import Item
+from review_health.bench.runner import latest, read_runs
 from review_health.config import AgentRules
 from review_health.finding.facts import Fact
 from review_health.finding.service import Finding, FindingService
@@ -32,6 +37,8 @@ ARMS = ("loop", "all_facts", "finding_only")
 NEW_ARMS = ARMS[1:]  # the one-call arms: the bench runs these; the loop's runs are stored
 THREE_WAY = BENCH / "three_way"
 RUNS = THREE_WAY / "runs.jsonl"
+GRADES = THREE_WAY / "grades.jsonl"  # the judge's grades of the one-call arms' reports
+SET = "held-out"  # the loop runs to compare with are the held-out set's
 MOST_LISTED = 20  # list_pull_requests gives at most this many pull requests in one order
 TOOLS_PART = re.compile(r"^## Tools\n.*?(?=^## )", re.MULTILINE | re.DOTALL)
 ONE_TOOL = {
@@ -105,3 +112,68 @@ async def run_case(history: History, model: ModelClient, rules: AgentRules, case
         await store.close()
     return {"case": case.id, "arm": arm, "model": model.model_id, "prompt_version": PROMPT_VERSION, "repeat": 1,
             **saved}  # fmt: skip
+
+
+def loop_cases(listed: list[Case], runs: list[dict[str, Any]], model: str) -> list[Case]:
+    """The cases, in list order, whose `loop` run of this model is stored: first runs at the current prompt version."""
+    stored = latest(runs, model, PROMPT_VERSION)
+    return [case for case in listed if case.id in stored]
+
+
+def done(runs: list[dict[str, Any]], model: str) -> set[tuple[str, str]]:
+    """Each stored (case, arm) of this model at the current prompt version. A run that ended on a model error is not
+    done: it runs again."""
+    mine = [run for run in runs if (run["model"], run["prompt_version"]) == (model, PROMPT_VERSION)]
+    return {(run["case"], run["arm"]) for run in mine if not (run["run"]["reason"] or "").startswith("model_error")}
+
+
+class ArmRunner:
+    """The paid runs of the one-call arms, under a dollar budget, as the bench's paid runner does them.
+
+    It stores each run as it returns and skips a stored one. It refuses to start a run that could pass the budget: a
+    run stops starting turns at its own dollar cap, and one more turn costs far less than that cap again.
+    """
+
+    def __init__(self, history: History, model: ModelClient, rules: AgentRules, budget: float,
+                 path: Path = RUNS) -> None:  # fmt: skip
+        self._history = history
+        self._model = model
+        self._rules = rules
+        self._path = path
+        self.budget = budget
+        self.spent = 0.0
+        self.stopped_at: tuple[Case, str] | None = None  # the first run not started because the budget could pass
+
+    @property
+    def ceiling(self) -> float:
+        """The most one run could cost."""
+        return 2 * self._rules.max_dollars_per_run
+
+    def todo(self, cases: list[Case], arms: Sequence[str], limit: int | None = None) -> list[tuple[Case, str]]:
+        """The runs not stored yet: the first `limit` cases that miss an arm, each with every arm it misses."""
+        stored = done(read_runs(self._path), self._model.model_id)
+        missing = [case for case in cases if any((case.id, arm) not in stored for arm in arms)][:limit]
+        return [(case, arm) for case in missing for arm in arms if (case.id, arm) not in stored]
+
+    async def run(self, todo: list[tuple[Case, str]]) -> list[dict[str, Any]]:
+        """Run each in order, until done or until the next could pass the budget."""
+        saved = []
+        for case, arm in todo:
+            if self.spent + self.ceiling > self.budget:
+                self.stopped_at = (case, arm)
+                break
+            record = await run_case(self._history, self._model, self._rules, case, arm)
+            self.spent += record["run"]["cost_usd"]
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            with self._path.open("a") as file:
+                file.write(json.dumps(record, separators=(",", ":")) + "\n")
+            saved.append(record)
+        return saved
+
+
+def judge_items(runs: list[dict[str, Any]], model: str, arms: Sequence[str]) -> list[Item]:
+    """Each one-call run of this model that a model wrote, as the judge reads it. Its set is its arm. A template
+    report is code's text, not the writer's, so it is not graded, as with the stored runs."""
+    return [Item({"set": run["arm"], **subject(run), "break": None}, judge_text(run["rendered"], run["evidence"]))
+            for run in runs
+            if run["model"] == model and run["arm"] in arms and run["run"]["kind"] == "model"]  # fmt: skip

@@ -1,6 +1,7 @@
 """The three-way test's arms, with the fake model, on conftest.py's flat twelve weeks."""
 
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -8,12 +9,21 @@ from typing import Any
 import pytest
 from fake_model import FakeModel, Turn
 
-from review_health.agent.prompt import PROMPT, first_facts, first_message
+from review_health.agent.prompt import PROMPT, PROMPT_VERSION, first_facts, first_message
 from review_health.agent.tools import SPECS
 from review_health.bench.config import Case
 from review_health.bench.history import History
 from review_health.bench.runner import Runner, read_runs
-from review_health.bench.three_way import NEW_ARMS, all_facts, prompt, run_case
+from review_health.bench.three_way import (
+    NEW_ARMS,
+    ArmRunner,
+    all_facts,
+    done,
+    judge_items,
+    loop_cases,
+    prompt,
+    run_case,
+)
 from review_health.config import Settings
 from review_health.finding.service import FindingService
 from review_health.signals.periods import Period
@@ -21,7 +31,10 @@ from review_health.store.store import Store
 
 SETTINGS = Settings.load({})
 REPO, PERIOD = "nordlys-labs/tide", Period(date(2026, 10, 26), date(2026, 11, 2))
-CASE = Case(REPO, PERIOD, "slowdown", {"k": 10.0}, 1)
+WEEKS = [PERIOD, Period(date(2026, 11, 2), date(2026, 11, 9)), Period(date(2026, 11, 9), date(2026, 11, 16))]
+CASES = [Case(REPO, week, "slowdown", {"k": 10.0}, 1) for week in WEEKS]
+CASE = CASES[0]
+SONNET = "claude-sonnet-5-5"  # a turn of the fake model costs $0.007 at its price: 2,000 tokens in, 300 out
 REVIEWER = f"reviews_done/reviewer:reviewer_a/{PERIOD}"  # a breakdown fact: no first message holds it
 TIMING = ("seconds", "wall_seconds")
 
@@ -130,3 +143,47 @@ async def test_an_all_facts_report_cites_a_breakdown_with_no_tool_call(history: 
     only = await run_case(history, FakeModel([Turn(calls=[("submit_report", with_reviewer())])] * 2),
                           SETTINGS.agent, CASE, "finding_only")  # fmt: skip
     assert only["run"]["checker_errors"][0] == [f"checks[1] cites {REVIEWER}, which no tool returned."]
+
+
+def submits(*periods: Period) -> list[Turn]:
+    return [Turn(calls=[("submit_report", report(period))]) for period in periods]
+
+
+async def test_the_arm_runner_stores_skips_and_keeps_its_budget(history: History, tmp_path: Path) -> None:
+    path, rules = tmp_path / "runs.jsonl", replace(SETTINGS.agent, max_dollars_per_run=0.01)  # a run: $0.02 at most
+    model = FakeModel(submits(WEEKS[0], WEEKS[0], WEEKS[1]), SONNET)
+    runner = ArmRunner(history, model, rules, budget=0.04, path=path)
+    todo = runner.todo(CASES, NEW_ARMS, limit=2)  # two cases, each in both arms
+    assert [(case, arm) for case, arm in todo] == [(CASES[0], "all_facts"), (CASES[0], "finding_only"),
+                                                   (CASES[1], "all_facts"), (CASES[1], "finding_only")]  # fmt: skip
+    saved = await runner.run(todo)
+    # Each run is one turn, $0.007. Before the fourth: $0.021 + $0.02 = $0.041 could pass $0.04, so it does not start.
+    assert [(run["case"], run["arm"], run["model"]) for run in saved] == [(CASES[0].id, "all_facts", SONNET),
+        (CASES[0].id, "finding_only", SONNET), (CASES[1].id, "all_facts", SONNET)]  # fmt: skip
+    assert runner.stopped_at == (CASES[1], "finding_only") and runner.spent == pytest.approx(0.021)
+    again = ArmRunner(history, FakeModel(submits(WEEKS[1]), SONNET), rules, budget=1.0, path=path)
+    assert again.todo(CASES[:2], NEW_ARMS) == [(CASES[1], "finding_only")]  # the stored runs are skipped
+    assert len(await again.run(again.todo(CASES[:2], NEW_ARMS))) == 1 and len(read_runs(path)) == 4
+
+
+async def test_the_judge_reads_each_new_report_with_its_arm_as_its_set(history: History, tmp_path: Path) -> None:
+    good = await run_case(history, FakeModel(submits(PERIOD), SONNET), SETTINGS.agent, CASE, "all_facts")
+    template = await run_case(history, FakeModel([], SONNET), SETTINGS.agent, CASES[1], "finding_only")
+    other = await run_case(history, FakeModel(submits(PERIOD)), SETTINGS.agent, CASE, "finding_only")
+    items = judge_items([good, template, other], SONNET, NEW_ARMS)  # a template, and another model's run, are not
+    assert [item.key for item in items] == [{"set": "all_facts", "case": CASE.id, "model": SONNET,
+                                             "prompt_version": PROMPT_VERSION, "repeat": 1, "break": None}]  # fmt: skip
+    assert items[0].text.startswith("# The report") and template["run"]["reason"] == "model_error:script_ended"
+
+
+def test_the_cases_are_those_with_a_stored_loop_run_and_an_error_is_not_done() -> None:
+    def run(case: Case, model: str, version: str, repeat: int = 1, reason: str | None = None) -> dict[str, Any]:
+        return {"case": case.id, "arm": "all_facts", "model": model, "prompt_version": version, "repeat": repeat,
+                "run": {"reason": reason}}  # fmt: skip
+
+    stored = [run(CASES[2], SONNET, PROMPT_VERSION), run(CASES[0], SONNET, PROMPT_VERSION),
+              run(CASES[1], SONNET, "0"), run(CASES[1], SONNET, PROMPT_VERSION, repeat=2)]  # fmt: skip
+    assert loop_cases(CASES, stored, SONNET) == [CASES[0], CASES[2]]  # in list order; first runs at this version only
+    failed = [run(CASES[0], SONNET, PROMPT_VERSION, reason="model_error:overloaded"),
+              run(CASES[2], SONNET, PROMPT_VERSION, reason="checker_failed_twice")]  # fmt: skip
+    assert done(failed, SONNET) == {(CASES[2].id, "all_facts")}
