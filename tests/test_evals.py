@@ -8,7 +8,7 @@ import httpx
 
 from review_health.agent.prompt import PROMPT_VERSION
 from review_health.api.app import create_app
-from review_health.bench import cases, evals, judge_scores
+from review_health.bench import cases, evals, judge_scores, three_way, three_way_scores
 from review_health.bench.config import BenchConfig
 from review_health.bench.judge import JudgeSettings
 from review_health.bench.judge_runner import read_grades
@@ -51,6 +51,9 @@ def test_the_committed_figures_match_the_stored_runs_and_the_baseline_that_make_
     first, second = judge_scores.graded(grades, model, 1), judge_scores.graded(grades, model, 2)
     assert not judge_scores.LABELS.exists()
     assert summary["judge"] == judge_scores.summary(model, first, second, None)
+    # The three-way part comes from the committed one-call runs and their grades, beside the stored ones.
+    one_call, one_call_grades = read_runs(three_way.RUNS), read_grades(three_way.GRADES)
+    assert summary["ablation"] == three_way_scores.summary(by_id, runs, one_call, grades, one_call_grades, model)
 
 
 async def test_the_reply_writes_every_figure_as_text_and_marks_what_is_missing_pending(
@@ -61,7 +64,13 @@ async def test_the_reply_writes_every_figure_as_text_and_marks_what_is_missing_p
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://service") as client:
             reply = await client.get("/v1/evals")
     body = reply.json()
-    assert reply.status_code == 200 and body["ablation"] == {"status": "pending"}
+    assert reply.status_code == 200
+    sonnet = [row for row in body["ablation"]["arms"] if row["model"] == "claude-sonnet-5-5"]
+    assert [(row["arm"], row["cases"], row["cause"], row["restraint"], row["cost"]) for row in sonnet] == [
+        ("loop", "37", "10 of 21", "12 of 16", "$0.035"), ("all_facts", "37", "10 of 21", "11 of 16", "$0.059"),
+        ("finding_only", "37", "8 of 21", "15 of 16", "$0.013")]  # fmt: skip
+    assert sonnet[0]["judge"]["calibrated"] == "28 of 37" and sonnet[2]["judge"]["calibrated"] == "35 of 37"
+    assert body["ablation"]["reading"].startswith("With claude-sonnet-5-5 on 37 held-out cases, the loop named")
     assert (body["judge"]["model"], body["judge"]["human"]) == ("claude-sonnet-5-5", {"status": "pending"})
     assert body["judge"]["catch"]["generic_actions"] == {"line": "actionable", "caught": "12 of 12",
                                                          "failed_unbroken": "2 of 12"}  # fmt: skip
@@ -77,3 +86,9 @@ async def test_the_reply_writes_every_figure_as_text_and_marks_what_is_missing_p
 
 def test_with_no_file_there_is_nothing_to_show(tmp_path: Path) -> None:
     assert evals.read(tmp_path / "evals.json") is None
+
+
+def test_the_ablation_is_pending_only_while_no_one_call_run_is_stored() -> None:
+    summary = evals.read()
+    assert summary is not None and evals.shown(summary)["ablation"]["arms"]
+    assert evals.shown(summary | {"ablation": None})["ablation"] == {"status": "pending"}

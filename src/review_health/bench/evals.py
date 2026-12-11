@@ -12,6 +12,7 @@ from typing import Any
 from review_health.agent.confidence import TABLE
 from review_health.agent.prompt import PROMPT_VERSION
 from review_health.bench.gate import Measured
+from review_health.bench.judge import LINES
 from review_health.bench.stats import Share
 
 EVALS = TABLE.with_name("evals.json")  # beside config/confidence.json
@@ -19,10 +20,12 @@ SET = "held-out"  # repositories that no tuned value saw
 SLOWDOWN = 3.0  # the planted slowdown whose recall the page shows
 
 
-def summary(found: Measured, runs: list[dict[str, Any]], judge: dict[str, Any] | None = None) -> dict[str, Any]:
+def summary(found: Measured, runs: list[dict[str, Any]], judge: dict[str, Any] | None = None,
+            ablation: dict[str, Any] | None = None) -> dict[str, Any]:  # fmt: skip
     """The counts behind each figure: the detector's two shares, each model's row at the current prompt version, and
     every stored run. `runs` is every line of `bench/runs.jsonl`. `judge` is the judge's counts, from
-    `judge_scores.summary`, or None while no grade is stored."""
+    `judge_scores.summary`, or None while no grade is stored. `ablation` is the three-way test's counts, from
+    `three_way_scores.summary`, or None while no one-call run is stored."""
     agent = []
     for name, scores in found.layer3.items():
         model, version = name.split(" ")
@@ -34,7 +37,7 @@ def summary(found: Measured, runs: list[dict[str, Any]], judge: dict[str, Any] |
     detector = {"flagged": _counts(found.layer1.recall[SLOWDOWN]), "false_flags": _counts(found.layer1.flag_rate)}
     total = {"count": len(runs), "cost_usd": round(sum(run["run"]["cost_usd"] for run in runs), 6)}
     return {"set": SET, "prompt_version": PROMPT_VERSION, "detector": detector, "agent": agent, "runs": total,
-            "judge": judge}  # fmt: skip
+            "judge": judge, "ablation": ablation}  # fmt: skip
 
 
 def write(summary: dict[str, Any], path: Path = EVALS) -> None:
@@ -47,10 +50,9 @@ def read(path: Path = EVALS) -> dict[str, Any] | None:
 
 
 def shown(summary: dict[str, Any]) -> dict[str, Any]:
-    """The reply: each figure as the text the page shows, such as `18 of 38`. The ablation is to come; so is any part
-    of the judge's figures that has no data yet. `weak` says what is weak in plain words: the detector's misses come
-    from the same counts, and the confidence line is the held-out finding of NOTES.md, where its Brier score is no
-    better than a constant forecast's."""
+    """The reply: each figure as the text the page shows, such as `18 of 38`. A part with no data yet is pending.
+    `weak` says what is weak in plain words: the detector's misses come from the same counts, and the confidence line
+    is the held-out finding of NOTES.md, where its Brier score is no better than a constant forecast's."""
     detector = summary["detector"]
     hits, n = detector["flagged"]
     return {
@@ -63,7 +65,7 @@ def shown(summary: dict[str, Any]) -> dict[str, Any]:
                    "seconds": f"{row['median_seconds']:.1f} s"} for row in summary["agent"]],
         "runs": {"count": str(summary["runs"]["count"]), "cost": f"${summary['runs']['cost_usd']:.2f}"},
         "judge": _judge(summary.get("judge")),
-        "ablation": {"status": "pending"},
+        "ablation": _ablation(summary.get("ablation")),
         "weak": [f"The detector misses {n - hits} of {n} planted slowdowns of {SLOWDOWN:g} times.",
                  "The confidence figure did no better than one fixed number."],
     }  # fmt: skip
@@ -88,6 +90,20 @@ def _judge(judge: dict[str, Any] | None) -> dict[str, Any]:
         else pending,
         "human": {line: _human(row) for line, row in people.items()} if people is not None else pending,
     }  # fmt: skip
+
+
+def _ablation(ablation: dict[str, Any] | None) -> dict[str, Any]:
+    """The three-way test's figures as text: each arm's row, per model, and the reading. Pending while no one-call
+    run is stored."""
+    if ablation is None:
+        return {"status": "pending"}
+    arms = [{"model": model, "arm": arm, "cases": str(entry["cases"]), "cause": _of(row["cause"]),
+             "restraint": _of(row["restraint"]), "first_try": _of(row["first_try"]), "templates": _of(row["templates"]),
+             "cost": f"${row['median_cost_usd']:.3f}", "seconds": f"{row['median_seconds']:.1f} s",
+             "input_tokens": f"{row['median_input_tokens']:,.0f}", "judge": {line: _of(row[line]) for line in LINES}}
+            for model, entry in ablation["models"].items() for arm, row in entry["rows"].items()]  # fmt: skip
+    return {"note": "the agent's tool loop against one call with every fact, and one call with the finding alone, on "
+            "the same held-out cases", "arms": arms, "reading": ablation["reading"]}  # fmt: skip
 
 
 def _human(row: dict[str, Any]) -> dict[str, str]:

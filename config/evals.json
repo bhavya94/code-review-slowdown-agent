@@ -219,5 +219,488 @@
       ]
     },
     "human": null
+  },
+  "ablation": {
+    "prompt_version": "4",
+    "judge_model": "claude-sonnet-5-5",
+    "models": {
+      "claude-sonnet-5-5": {
+        "cases": 37,
+        "rows": {
+          "loop": {
+            "runs": 37,
+            "cause": [
+              10,
+              21
+            ],
+            "restraint": [
+              12,
+              16
+            ],
+            "grounded": [
+              8,
+              37
+            ],
+            "reasoned": [
+              29,
+              37
+            ],
+            "calibrated": [
+              28,
+              37
+            ],
+            "actionable": [
+              30,
+              37
+            ],
+            "clear": [
+              37,
+              37
+            ],
+            "first_try": [
+              18,
+              37
+            ],
+            "templates": [
+              0,
+              37
+            ],
+            "median_cost_usd": 0.0354,
+            "median_seconds": 12.737,
+            "median_input_tokens": 17490
+          },
+          "all_facts": {
+            "runs": 37,
+            "cause": [
+              10,
+              21
+            ],
+            "restraint": [
+              11,
+              16
+            ],
+            "grounded": [
+              10,
+              37
+            ],
+            "reasoned": [
+              26,
+              37
+            ],
+            "calibrated": [
+              29,
+              37
+            ],
+            "actionable": [
+              30,
+              37
+            ],
+            "clear": [
+              35,
+              37
+            ],
+            "first_try": [
+              25,
+              37
+            ],
+            "templates": [
+              0,
+              37
+            ],
+            "median_cost_usd": 0.058675,
+            "median_seconds": 9.416,
+            "median_input_tokens": 24168
+          },
+          "finding_only": {
+            "runs": 37,
+            "cause": [
+              8,
+              21
+            ],
+            "restraint": [
+              15,
+              16
+            ],
+            "grounded": [
+              14,
+              37
+            ],
+            "reasoned": [
+              29,
+              37
+            ],
+            "calibrated": [
+              35,
+              37
+            ],
+            "actionable": [
+              29,
+              37
+            ],
+            "clear": [
+              34,
+              37
+            ],
+            "first_try": [
+              32,
+              37
+            ],
+            "templates": [
+              0,
+              37
+            ],
+            "median_cost_usd": 0.013349,
+            "median_seconds": 6.872,
+            "median_input_tokens": 3833
+          }
+        },
+        "paired": {
+          "all_facts": {
+            "cause": {
+              "both": 10,
+              "only_loop": 0,
+              "only_arm": 0,
+              "neither": 11,
+              "p": 1.0
+            },
+            "restraint": {
+              "both": 9,
+              "only_loop": 3,
+              "only_arm": 2,
+              "neither": 2,
+              "p": 1.0
+            },
+            "grounded": {
+              "both": 4,
+              "only_loop": 4,
+              "only_arm": 6,
+              "neither": 23,
+              "p": 0.7539
+            },
+            "reasoned": {
+              "both": 21,
+              "only_loop": 8,
+              "only_arm": 5,
+              "neither": 3,
+              "p": 0.5811
+            },
+            "calibrated": {
+              "both": 21,
+              "only_loop": 7,
+              "only_arm": 8,
+              "neither": 1,
+              "p": 1.0
+            },
+            "actionable": {
+              "both": 24,
+              "only_loop": 6,
+              "only_arm": 6,
+              "neither": 1,
+              "p": 1.0
+            },
+            "clear": {
+              "both": 35,
+              "only_loop": 2,
+              "only_arm": 0,
+              "neither": 0,
+              "p": 0.5
+            }
+          },
+          "finding_only": {
+            "cause": {
+              "both": 8,
+              "only_loop": 2,
+              "only_arm": 0,
+              "neither": 11,
+              "p": 0.5
+            },
+            "restraint": {
+              "both": 12,
+              "only_loop": 0,
+              "only_arm": 3,
+              "neither": 1,
+              "p": 0.25
+            },
+            "grounded": {
+              "both": 5,
+              "only_loop": 3,
+              "only_arm": 9,
+              "neither": 20,
+              "p": 0.146
+            },
+            "reasoned": {
+              "both": 24,
+              "only_loop": 5,
+              "only_arm": 5,
+              "neither": 3,
+              "p": 1.0
+            },
+            "calibrated": {
+              "both": 26,
+              "only_loop": 2,
+              "only_arm": 9,
+              "neither": 0,
+              "p": 0.0654
+            },
+            "actionable": {
+              "both": 25,
+              "only_loop": 5,
+              "only_arm": 4,
+              "neither": 3,
+              "p": 1.0
+            },
+            "clear": {
+              "both": 34,
+              "only_loop": 3,
+              "only_arm": 0,
+              "neither": 0,
+              "p": 0.25
+            }
+          }
+        }
+      },
+      "claude-haiku-5-5": {
+        "cases": 37,
+        "rows": {
+          "loop": {
+            "runs": 37,
+            "cause": [
+              10,
+              21
+            ],
+            "restraint": [
+              11,
+              16
+            ],
+            "grounded": [
+              4,
+              31
+            ],
+            "reasoned": [
+              17,
+              31
+            ],
+            "calibrated": [
+              20,
+              31
+            ],
+            "actionable": [
+              23,
+              31
+            ],
+            "clear": [
+              27,
+              31
+            ],
+            "first_try": [
+              9,
+              37
+            ],
+            "templates": [
+              6,
+              37
+            ],
+            "median_cost_usd": 0.005261,
+            "median_seconds": 22.29,
+            "median_input_tokens": 38296
+          },
+          "all_facts": {
+            "runs": 37,
+            "cause": [
+              8,
+              21
+            ],
+            "restraint": [
+              7,
+              16
+            ],
+            "grounded": [
+              4,
+              34
+            ],
+            "reasoned": [
+              20,
+              34
+            ],
+            "calibrated": [
+              29,
+              34
+            ],
+            "actionable": [
+              21,
+              34
+            ],
+            "clear": [
+              29,
+              34
+            ],
+            "first_try": [
+              13,
+              37
+            ],
+            "templates": [
+              3,
+              37
+            ],
+            "median_cost_usd": 0.007085,
+            "median_seconds": 21.087,
+            "median_input_tokens": 49600
+          },
+          "finding_only": {
+            "runs": 37,
+            "cause": [
+              8,
+              21
+            ],
+            "restraint": [
+              15,
+              16
+            ],
+            "grounded": [
+              4,
+              32
+            ],
+            "reasoned": [
+              24,
+              32
+            ],
+            "calibrated": [
+              28,
+              32
+            ],
+            "actionable": [
+              27,
+              32
+            ],
+            "clear": [
+              27,
+              32
+            ],
+            "first_try": [
+              16,
+              37
+            ],
+            "templates": [
+              5,
+              37
+            ],
+            "median_cost_usd": 0.002687,
+            "median_seconds": 16.468,
+            "median_input_tokens": 10306
+          }
+        },
+        "paired": {
+          "all_facts": {
+            "cause": {
+              "both": 8,
+              "only_loop": 2,
+              "only_arm": 0,
+              "neither": 11,
+              "p": 0.5
+            },
+            "restraint": {
+              "both": 7,
+              "only_loop": 4,
+              "only_arm": 0,
+              "neither": 5,
+              "p": 0.125
+            },
+            "grounded": {
+              "both": 1,
+              "only_loop": 3,
+              "only_arm": 2,
+              "neither": 25,
+              "p": 1.0
+            },
+            "reasoned": {
+              "both": 12,
+              "only_loop": 5,
+              "only_arm": 8,
+              "neither": 6,
+              "p": 0.5811
+            },
+            "calibrated": {
+              "both": 18,
+              "only_loop": 2,
+              "only_arm": 9,
+              "neither": 2,
+              "p": 0.0654
+            },
+            "actionable": {
+              "both": 16,
+              "only_loop": 7,
+              "only_arm": 4,
+              "neither": 4,
+              "p": 0.5488
+            },
+            "clear": {
+              "both": 24,
+              "only_loop": 3,
+              "only_arm": 3,
+              "neither": 1,
+              "p": 1.0
+            }
+          },
+          "finding_only": {
+            "cause": {
+              "both": 6,
+              "only_loop": 4,
+              "only_arm": 2,
+              "neither": 9,
+              "p": 0.6875
+            },
+            "restraint": {
+              "both": 11,
+              "only_loop": 0,
+              "only_arm": 4,
+              "neither": 1,
+              "p": 0.125
+            },
+            "grounded": {
+              "both": 2,
+              "only_loop": 2,
+              "only_arm": 2,
+              "neither": 22,
+              "p": 1.0
+            },
+            "reasoned": {
+              "both": 14,
+              "only_loop": 3,
+              "only_arm": 8,
+              "neither": 3,
+              "p": 0.2266
+            },
+            "calibrated": {
+              "both": 17,
+              "only_loop": 2,
+              "only_arm": 8,
+              "neither": 1,
+              "p": 0.1094
+            },
+            "actionable": {
+              "both": 17,
+              "only_loop": 4,
+              "only_arm": 6,
+              "neither": 1,
+              "p": 0.7539
+            },
+            "clear": {
+              "both": 20,
+              "only_loop": 4,
+              "only_arm": 3,
+              "neither": 1,
+              "p": 1.0
+            }
+          }
+        }
+      }
+    },
+    "limits": [
+      "One model writes the main rows, claude-sonnet-5-5; claude-haiku-5-5 is a second look. The held-out set has been used before, for the first bench results and the detector bake-off.",
+      "The judge is claude-sonnet-5-5, so for the Sonnet rows the judge and the writer are the same model family. That is the same for every arm, so it favours no arm.",
+      "The all_facts first message holds every fact the read tools could return, about 22,000 to 24,000 tokens on the three cases counted. No rule narrowed it.",
+      "The loop's runs are the stored ones, made earlier. The one-call arms ran later, with the same model ID."
+    ],
+    "reading": "With claude-sonnet-5-5 on 37 held-out cases, the loop named the planted cause in 10 of 21 at a median $0.035 a run, one call with every fact in 10 of 21 at $0.059, and one call with the finding alone in 8 of 21 at $0.013; no difference from the loop is larger than chance at this size."
   }
 }
