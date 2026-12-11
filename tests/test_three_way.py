@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fake_model import FakeModel, Turn
 
-from review_health.agent.model import FakeModel, Turn
 from review_health.agent.prompt import PROMPT, first_facts, first_message
 from review_health.agent.tools import SPECS
 from review_health.bench.config import Case
