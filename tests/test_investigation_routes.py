@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 
 from review_health.agent.checker import PLACEHOLDER
+from review_health.agent.confidence import calibrated
 from review_health.agent.model import FakeModel, Turn
 from review_health.api.app import create_app
 from review_health.config import Settings
@@ -166,3 +167,18 @@ async def test_each_evidence_item_shows_the_text_that_the_renderer_wrote(nine_we
     assert filled == texts(saved["rendered"]) and saved["run"]["kind"] == "model"
     assert shown[WAIT] == {"fact": "49 hours", "n": "12", "center": "5 hours", "score": "44"}
     assert shown[longest] == {"fact": "50 hours", "n": "1"}  # a plain fact has no center and no score
+
+
+async def test_the_confidence_fields_of_a_stored_report_reach_the_reply_as_written(nine_weeks_db: Path) -> None:
+    async with service(nine_weeks_db, None) as client:
+        started = await client.post(START, params=WEEK)
+        template = (await finished(client, started.json()["id"]))["report"]
+        store = client._transport.app.state.store  # type: ignore[attr-defined]
+        run = await store.read_investigation(started.json()["id"])
+        figure = {"confidence": 0.4545, "confidence_status": "calibrated_on_planted_problems",
+                  "confidence_note": calibrated({"confidence": 0.4545, "runs": 9, "right": 4})}  # fmt: skip
+        await store.upsert([replace(run, report=json.dumps(json.loads(run.report) | figure))])  # as a calibrated run
+        stored = (await client.get(f"/v1/investigations/{run.id}")).json()["report"]
+    assert (template["confidence"], template["confidence_status"], type(template["confidence_note"])) == (
+        None, "not_calibrated", str)  # fmt: skip
+    assert {key: stored[key] for key in figure} == figure and stored["confidence_note"].startswith("45%: of 9 bench")

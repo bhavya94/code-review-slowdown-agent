@@ -2,6 +2,7 @@
 
 import { call, errorOf, repoPath, withPeriod } from "./api.js";
 import { el, show } from "./dom.js";
+import { showInvestigation } from "./investigation.js";
 import { showPeriod } from "./period.js";
 import { showPulls } from "./pulls.js";
 
@@ -79,6 +80,8 @@ async function load(choice) {
   };
   showPeriod(document.getElementById("period-body"), finding, openPulls);
   openPulls(finding.period);
+  parts[2].hidden = false;
+  showInvestigation(document.getElementById("investigation-body"), path, finding, () => ticket === latest);
 }
 
 /** Open the period in the URL query, if it names one. */
